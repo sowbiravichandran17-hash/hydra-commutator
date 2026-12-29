@@ -837,11 +837,17 @@ export class CommutatorArrayManager {
         ctx.lineWidth = 10 + flash * 8;
         ctx.stroke();
 
-        // Bright energized DC core line
+        // Bright energized DC core line with soft canvas glow
+        ctx.save();
+        if (path.energized) {
+          ctx.shadowColor = "#38e0f0";
+          ctx.shadowBlur = 12 + flash * 10;
+        }
         trace();
         ctx.strokeStyle = flash > 0.35 ? "#ecfeff" : "#5eead4";
-        ctx.lineWidth = 2.4 + flash * 1.4;
+        ctx.lineWidth = 2.6 + flash * 1.4;
         ctx.stroke();
+        ctx.restore();
 
         // Animated direct-current flow pulses traveling along continuous circuits
         if (path.energized) {

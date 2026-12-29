@@ -1,6 +1,7 @@
 import { CONFIG } from "./config.js";
 import { AqueductEnvironment } from "./environment.js";
 import { CommutatorArrayManager } from "./commutator.js";
+import { SoundManager } from "./audio.js";
 
 export class Game {
   constructor(canvas, input, onStateChange = () => {}, onFeedback = () => {}) {
@@ -11,6 +12,7 @@ export class Game {
     this.onFeedback = onFeedback;
     this.environment = new AqueductEnvironment();
     this.commutators = new CommutatorArrayManager();
+    this.sound = new SoundManager();
 
     this.width = 0;
     this.height = 0;
@@ -98,8 +100,10 @@ export class Game {
 
   _formatFlipFeedback(result) {
     if (result.blockedByEmp) {
+      this.sound.playLockedClick();
       return `EMP LOCKED: ${result.array.label} · ${result.contact.label} (${result.contact.lockedRemaining.toFixed(1)}s left)`;
     }
+    this.sound.playSwitch(result.contact.active);
     const stateLabel = result.contact.active ? "ON" : "OFF";
     const { activated, deactivated, activePaths, totalPaths } = result.pathDelta;
     let deltaNote = "";
@@ -165,12 +169,17 @@ export class Game {
     }
     this.state = "running";
     this.lastTimestamp = performance.now();
+    this.sound.updateRotorAmbient(true, this.environment.speedMultiplier);
     this._notify();
     this.rafId = requestAnimationFrame(this._loop);
   }
 
   _endLevel(finalState, message) {
     this.state = finalState;
+    this.sound.stopRotorAmbient();
+    if (finalState === "victory") {
+      this.sound.playFlowComplete();
+    }
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -183,6 +192,7 @@ export class Game {
   pause() {
     if (this.state !== "running") return;
     this.state = "paused";
+    this.sound.stopRotorAmbient();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -259,6 +269,8 @@ export class Game {
     this.timeRemaining = Math.max(0, this.timeRemaining - dt);
     this.core.angle += CONFIG.core.rotationSpeed * dt;
     this.commutators.update(dt, this.width, this.height, (msg, ok) => {
+      if (msg.startsWith("EMP WARNING")) this.sound.playEmpWarning();
+      else if (msg.startsWith("EMP LOCK")) this.sound.playEmpLock();
       this.onFeedback(msg, ok);
     });
 

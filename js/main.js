@@ -19,6 +19,7 @@ const hudFeedback = document.getElementById("hud-feedback");
 const btnStart = document.getElementById("btn-start");
 const btnContinue = document.getElementById("btn-continue");
 const btnOverlayReset = document.getElementById("btn-overlay-reset");
+const btnMute = document.getElementById("btn-mute");
 const btnPause = document.getElementById("btn-pause");
 const btnReset = document.getElementById("btn-reset");
 const btnToggleGuide = document.getElementById("btn-toggle-guide");
@@ -119,6 +120,13 @@ function toggleInstructionPanel() {
 btnStart.addEventListener("click", () => game.start());
 btnContinue.addEventListener("click", () => game.continueNextLevel());
 btnOverlayReset.addEventListener("click", () => game.reset());
+btnMute.addEventListener("click", () => {
+  const muted = game.sound.toggleMute();
+  btnMute.textContent = muted ? "Sound: Off" : "Sound: On";
+  if (!muted && game.state === "running") {
+    game.sound.updateRotorAmbient(true, game.environment.speedMultiplier);
+  }
+});
 btnPause.addEventListener("click", () => game.togglePause());
 btnReset.addEventListener("click", () => game.reset());
 navReset.addEventListener("click", () => game.reset());
