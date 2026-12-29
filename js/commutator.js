@@ -29,14 +29,14 @@ export class CommutatorArrayManager {
   _createPathways() {
     return [
       // West confluence -> Central Hub
-      { from: ["west", "w1"], to: ["center", "c1"], via: [[0.35, 0.30]], active: false, flash: 0 },
-      { from: ["west", "w2"], to: ["center", "c4"], via: [], active: false, flash: 0 },
-      { from: ["west", "w3"], to: ["center", "c3"], via: [[0.35, 0.70]], active: false, flash: 0 },
+      { from: ["west", "w1"], to: ["center", "c1"], via: [[0.35, 0.30]], active: false, blocked: false, flash: 0 },
+      { from: ["west", "w2"], to: ["center", "c4"], via: [], active: false, blocked: true, flash: 0 },
+      { from: ["west", "w3"], to: ["center", "c3"], via: [[0.35, 0.70]], active: false, blocked: false, flash: 0 },
 
       // Central Hub -> East confluence
-      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]], active: false, flash: 0 },
-      { from: ["center", "c2"], to: ["east", "e2"], via: [], active: false, flash: 0 },
-      { from: ["center", "c3"], to: ["east", "e3"], via: [[0.65, 0.70]], active: false, flash: 0 },
+      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]], active: false, blocked: true, flash: 0 },
+      { from: ["center", "c2"], to: ["east", "e2"], via: [], active: false, blocked: false, flash: 0 },
+      { from: ["center", "c3"], to: ["east", "e3"], via: [[0.65, 0.70]], active: false, blocked: false, flash: 0 },
     ];
   }
 
@@ -48,7 +48,9 @@ export class CommutatorArrayManager {
     for (const path of this.pathways) {
       const start = this._findContact(path.from[0], path.from[1]);
       const end = this._findContact(path.to[0], path.to[1]);
-      const nextActive = Boolean(start && end && start.contact.active && end.contact.active);
+      const nextActive = Boolean(
+        !path.blocked && start && end && start.contact.active && end.contact.active
+      );
 
       if (nextActive !== path.active) {
         if (nextActive) activated += 1;
@@ -552,7 +554,20 @@ export class CommutatorArrayManager {
       ctx.setLineDash([]);
       ctx.stroke();
 
-      if (active) {
+      if (path.blocked) {
+        // Silted/blocked pathway conduit
+        trace();
+        ctx.strokeStyle = "rgba(110, 88, 60, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([4, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Draw silted floodgate lock at pathway midpoint
+        const midX = path.via.length > 0 ? path.via[0][0] * width : (sPos.px + ePos.px) * 0.5;
+        const midY = path.via.length > 0 ? path.via[0][1] * height : (sPos.py + ePos.py) * 0.5;
+        this._renderFloodgateLock(ctx, midX, midY);
+      } else if (active) {
         // Outer DC glow halo (brightens briefly on switch activation)
         trace();
         ctx.strokeStyle = `rgba(56, 224, 240, ${(0.28 + flash * 0.45).toFixed(3)})`;
@@ -592,6 +607,47 @@ export class CommutatorArrayManager {
         ctx.setLineDash([]);
       }
     }
+
+    ctx.restore();
+  }
+
+  _renderFloodgateLock(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Silt mound base
+    ctx.fillStyle = "#5c4b36";
+    ctx.strokeStyle = "#8a7254";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Iron floodgate lock plate with X crossbar
+    ctx.fillStyle = "#2b2f36";
+    ctx.strokeStyle = "#c2784a";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.strokeRect(-7, -7, 14, 14);
+
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -4);
+    ctx.lineTo(4, 4);
+    ctx.moveTo(4, -4);
+    ctx.lineTo(-4, 4);
+    ctx.stroke();
+
+    // Compact SILTED label badge
+    ctx.font = "bold 7.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "rgba(7, 11, 18, 0.85)";
+    ctx.fillRect(-19, 11, 38, 11);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText("LOCKED", 0, 12.5);
 
     ctx.restore();
   }
