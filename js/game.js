@@ -3,11 +3,12 @@ import { AqueductEnvironment } from "./environment.js";
 import { CommutatorArrayManager } from "./commutator.js";
 
 export class Game {
-  constructor(canvas, input, onStateChange = () => {}) {
+  constructor(canvas, input, onStateChange = () => {}, onFeedback = () => {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.input = input;
     this.onStateChange = onStateChange;
+    this.onFeedback = onFeedback;
     this.environment = new AqueductEnvironment();
     this.commutators = new CommutatorArrayManager();
 
@@ -67,9 +68,37 @@ export class Game {
 
   _onPointerDown(event) {
     const { x, y } = this._getCanvasCoords(event);
-    const toggled = this.commutators.handleClick(x, y, this.width, this.height);
-    if (toggled) {
+    const result = this.commutators.handleClick(x, y, this.width, this.height);
+    if (result) {
       this._notify();
+      const stateLabel = result.contact.active ? "ON" : "OFF";
+      this.onFeedback(`${result.array.label} · ${result.contact.label} → ${stateLabel}`, result.contact.active);
+      this.render();
+    }
+  }
+
+  selectContactStep(delta) {
+    const result = this.commutators.selectStep(delta);
+    if (result) {
+      this.onFeedback(`Selected ${result.array.label} · ${result.contact.label}`, null);
+      if (this.state !== "running") this.render();
+    }
+  }
+
+  selectContactArray(index) {
+    const result = this.commutators.selectArray(index);
+    if (result) {
+      this.onFeedback(`Selected ${result.array.label} · ${result.contact.label}`, null);
+      if (this.state !== "running") this.render();
+    }
+  }
+
+  flipSelectedContact() {
+    const result = this.commutators.flipSelected(this.width, this.height);
+    if (result) {
+      this._notify();
+      const stateLabel = result.contact.active ? "ON" : "OFF";
+      this.onFeedback(`${result.array.label} · ${result.contact.label} → ${stateLabel}`, result.contact.active);
       this.render();
     }
   }
@@ -160,10 +189,10 @@ export class Game {
 
     let moveX = 0;
     let moveY = 0;
-    if (this.input.isDown("KeyA") || this.input.isDown("ArrowLeft")) moveX -= 1;
-    if (this.input.isDown("KeyD") || this.input.isDown("ArrowRight")) moveX += 1;
-    if (this.input.isDown("KeyW") || this.input.isDown("ArrowUp")) moveY -= 1;
-    if (this.input.isDown("KeyS") || this.input.isDown("ArrowDown")) moveY += 1;
+    if (this.input.isDown("KeyA")) moveX -= 1;
+    if (this.input.isDown("KeyD")) moveX += 1;
+    if (this.input.isDown("KeyW")) moveY -= 1;
+    if (this.input.isDown("KeyS")) moveY += 1;
 
     if (moveX !== 0 && moveY !== 0) {
       const inv = 1 / Math.SQRT2;

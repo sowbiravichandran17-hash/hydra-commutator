@@ -10,6 +10,7 @@ const statusDot = document.getElementById("status-dot");
 const hudState = document.getElementById("hud-state");
 const hudContacts = document.getElementById("hud-contacts");
 const hudFps = document.getElementById("hud-fps");
+const hudFeedback = document.getElementById("hud-feedback");
 
 const btnStart = document.getElementById("btn-start");
 const btnOverlayReset = document.getElementById("btn-overlay-reset");
@@ -47,7 +48,14 @@ function updateHud(state, fps, stats) {
   }
 }
 
-const game = new Game(canvas, input, updateHud);
+function showFeedback(message, isActive) {
+  if (!hudFeedback) return;
+  hudFeedback.textContent = message;
+  hudFeedback.style.color =
+    isActive === true ? "#34d399" : isActive === false ? "#fbbf24" : "#38bdf8";
+}
+
+const game = new Game(canvas, input, updateHud, showFeedback);
 
 function setInstructionPanelVisible(visible) {
   workspace.classList.toggle("panel-hidden", !visible);
@@ -85,5 +93,27 @@ window.addEventListener("keydown", (event) => {
     game.togglePause();
   } else if (event.code === "KeyR") {
     game.reset();
+    showFeedback("Board reset to initial switch states", null);
+  } else if (event.code === "Tab" || event.code === "ArrowRight" || event.code === "KeyE") {
+    event.preventDefault();
+    game.selectContactStep(event.shiftKey ? -1 : 1);
+  } else if (event.code === "ArrowLeft" || event.code === "KeyQ") {
+    event.preventDefault();
+    game.selectContactStep(-1);
+  } else if (event.code === "ArrowUp") {
+    event.preventDefault();
+    game.selectContactStep(-1);
+  } else if (event.code === "ArrowDown") {
+    event.preventDefault();
+    game.selectContactStep(1);
+  } else if (event.code === "Digit1") {
+    game.selectContactArray(0);
+  } else if (event.code === "Digit2") {
+    game.selectContactArray(1);
+  } else if (event.code === "Digit3") {
+    game.selectContactArray(2);
+  } else if (event.code === "Enter" || event.code === "KeyF") {
+    event.preventDefault();
+    game.flipSelectedContact();
   }
 });

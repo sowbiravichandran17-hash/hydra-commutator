@@ -9,7 +9,9 @@ import { CONFIG } from "./config.js";
 export class CommutatorArrayManager {
   constructor() {
     this.hovered = null; // { arrayId, contactId } | null
+    this.selected = { arrayIndex: 0, contactIndex: 0 };
     this.pulses = []; // expanding click-feedback rings
+    this.floats = []; // rising ON/OFF feedback labels
     this.arrays = this._createInitialArrays();
     this.pathways = this._createPathways();
   }
@@ -85,8 +87,67 @@ export class CommutatorArrayManager {
         c.pos = c.initial ? 1 : 0;
       }
     }
+    this.selected = { arrayIndex: 0, contactIndex: 0 };
     this.pulses = [];
+    this.floats = [];
     this.hovered = null;
+  }
+
+  _getFlatContacts() {
+    const flat = [];
+    for (let ai = 0; ai < this.arrays.length; ai += 1) {
+      const arr = this.arrays[ai];
+      for (let ci = 0; ci < arr.contacts.length; ci += 1) {
+        flat.push({ ai, ci, arr, contact: arr.contacts[ci] });
+      }
+    }
+    return flat;
+  }
+
+  selectStep(delta) {
+    const flat = this._getFlatContacts();
+    const cur = flat.findIndex(
+      (item) => item.ai === this.selected.arrayIndex && item.ci === this.selected.contactIndex
+    );
+    const nextIdx = (cur + delta + flat.length) % flat.length;
+    const next = flat[nextIdx];
+    this.selected = { arrayIndex: next.ai, contactIndex: next.ci };
+    return { array: next.arr, contact: next.contact };
+  }
+
+  selectArray(arrayIndex) {
+    if (arrayIndex < 0 || arrayIndex >= this.arrays.length) return null;
+    this.selected = { arrayIndex, contactIndex: 0 };
+    const arr = this.arrays[arrayIndex];
+    return { array: arr, contact: arr.contacts[0] };
+  }
+
+  flipSelected(width, height) {
+    const arr = this.arrays[this.selected.arrayIndex];
+    const contact = arr?.contacts[this.selected.contactIndex];
+    if (!arr || !contact) return null;
+    return this._toggleContact(arr, contact, width, height);
+  }
+
+  _toggleContact(arr, contact, width, height) {
+    contact.active = !contact.active;
+    const pos = this._getContactPosition(arr, contact, width, height);
+    this.pulses.push({
+      x: pos.px,
+      y: pos.py,
+      color: contact.active ? "52, 211, 153" : "251, 191, 36",
+      age: 0,
+      duration: 0.4,
+    });
+    this.floats.push({
+      x: pos.px,
+      y: pos.py - 12,
+      text: contact.active ? "ON" : "OFF",
+      color: contact.active ? "#34d399" : "#fbbf24",
+      age: 0,
+      duration: 0.65,
+    });
+    return { array: arr, contact };
   }
 
   update(dt) {
@@ -107,6 +168,13 @@ export class CommutatorArrayManager {
       this.pulses[i].age += dt;
       if (this.pulses[i].age >= this.pulses[i].duration) {
         this.pulses.splice(i, 1);
+      }
+    }
+
+    for (let i = this.floats.length - 1; i >= 0; i -= 1) {
+      this.floats[i].age += dt;
+      if (this.floats[i].age >= this.floats[i].duration) {
+        this.floats.splice(i, 1);
       }
     }
   }
@@ -167,17 +235,13 @@ export class CommutatorArrayManager {
 
   handleClick(x, y, width, height) {
     const hit = this.hitTest(x, y, width, height);
-    if (!hit) return false;
-    hit.contact.active = !hit.contact.active;
-    const pos = this._getContactPosition(hit.array, hit.contact, width, height);
-    this.pulses.push({
-      x: pos.px,
-      y: pos.py,
-      color: hit.contact.active ? "52, 211, 153" : "251, 191, 36",
-      age: 0,
-      duration: 0.38,
-    });
-    return true;
+    if (!hit) return null;
+    const ai = this.arrays.indexOf(hit.array);
+    const ci = hit.array.contacts.indexOf(hit.contact);
+    if (ai >= 0 && ci >= 0) {
+      this.selected = { arrayIndex: ai, contactIndex: ci };
+    }
+    return this._toggleContact(hit.array, hit.contact, width, height);
   }
 
   render(ctx, width, height, time) {
@@ -225,12 +289,18 @@ export class CommutatorArrayManager {
       }
 
       // Render each brush contact
-      for (const contact of arr.contacts) {
+      const arrayIndex = this.arrays.indexOf(arr);
+      for (let ci = 0; ci < arr.contacts.length; ci += 1) {
+        const contact = arr.contacts[ci];
         const pos = this._getContactPosition(arr, contact, width, height);
         const isHovered =
           this.hovered &&
           this.hovered.arrayId === arr.id &&
           this.hovered.contactId === contact.id;
+        const isSelected =
+          this.selected &&
+          this.selected.arrayIndex === arrayIndex &&
+          this.selected.contactIndex === ci;
 
         // Recessed track groove showing both ON (inner) and OFF (outer) positions
         ctx.strokeStyle = "rgba(7, 11, 18, 0.9)";
@@ -272,6 +342,19 @@ export class CommutatorArrayManager {
           ctx.beginPath();
           ctx.arc(pos.px, pos.py, isHovered ? 15 : 13, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        // Keyboard/mouse selection ring
+        if (isSelected) {
+          const selR = 14 + Math.sin(time * 5) * 1.2;
+          ctx.save();
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(pos.px, pos.py, selR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
 
         // Contact switch pad
@@ -329,6 +412,20 @@ export class CommutatorArrayManager {
       ctx.beginPath();
       ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Rising ON/OFF feedback labels
+    ctx.font = "bold 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const f of this.floats) {
+      const progress = f.age / f.duration;
+      const alpha = Math.max(0, 1 - progress);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y - progress * 18);
+      ctx.restore();
     }
   }
 

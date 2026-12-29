@@ -93,8 +93,10 @@
           <h3>Controls</h3>
           <ul class="controls-list">
             <li><span class="key-group"><kbd>Click</kbd></span><span>Toggle brush contact</span></li>
+            <li><span class="key-group"><kbd>Tab</kbd> / <kbd>Arrows</kbd></span><span>Select contact</span></li>
+            <li><span class="key-group"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>Jump to array</span></li>
+            <li><span class="key-group"><kbd>Enter</kbd> / <kbd>F</kbd></span><span>Flip selected</span></li>
             <li><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move core</span></li>
-            <li><span class="key-group"><kbd>Arrows</kbd></span><span>Move core (alt)</span></li>
             <li><span class="key-group"><kbd>Space</kbd></span><span>Start / Pause</span></li>
             <li><span class="key-group"><kbd>R</kbd></span><span>Reset board</span></li>
           </ul>
@@ -104,8 +106,8 @@
 
     <!-- Bottom Action & Navigation Bar -->
     <footer class="bottom-bar">
-      <div class="status-note">
-        <span>Use <kbd>Space</kbd> to start or pause simulation</span>
+      <div class="status-note" id="hud-feedback" aria-live="polite">
+        <span>Use <kbd>Space</kbd> to start/pause · <kbd>Enter</kbd> or click to flip contacts</span>
       </div>
       <div class="action-buttons">
         <button type="button" id="btn-pause" class="btn" disabled>Pause</button>
