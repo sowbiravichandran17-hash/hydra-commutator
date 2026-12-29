@@ -21,7 +21,7 @@ export class Game {
     this.rafId = null;
     this.lastTimestamp = 0;
     this.elapsedTime = 0;
-    this.levelDuration = 60;
+    this.levelDuration = 90;
     this.timeRemaining = this.levelDuration;
     this.fps = 0;
     this._fpsFrames = 0;

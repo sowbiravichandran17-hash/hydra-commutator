@@ -14,9 +14,9 @@ export class CommutatorArrayManager {
     this.floats = []; // rising ON/OFF feedback labels
     this.empWaves = []; // expanding EMP shockwave rings
     this.lastUsed = null; // { arrayId, contactId }
-    this.empInterval = 12;
+    this.empInterval = 22; // Calm beginner-friendly EMP cadence
     this.empWarningLead = 3;
-    this.empLockDuration = 4.5;
+    this.empLockDuration = 3;
     this.empTimer = this.empInterval;
     this.arrays = this._createInitialArrays();
     this.pathways = this._createPathways();
@@ -34,13 +34,13 @@ export class CommutatorArrayManager {
 
   _createPathways() {
     return [
-      // West confluence -> Central Hub
+      // West confluence -> Central Hub (only the straight channel is silted for Level 1)
       { from: ["west", "w1"], to: ["center", "c1"], via: [[0.35, 0.30]], active: false, blocked: false, flash: 0 },
       { from: ["west", "w2"], to: ["center", "c4"], via: [], active: false, blocked: true, flash: 0 },
       { from: ["west", "w3"], to: ["center", "c3"], via: [[0.35, 0.70]], active: false, blocked: false, flash: 0 },
 
-      // Central Hub -> East confluence
-      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]], active: false, blocked: true, flash: 0 },
+      // Central Hub -> East confluence (all open in beginner Level 1)
+      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]], active: false, blocked: false, flash: 0 },
       { from: ["center", "c2"], to: ["east", "e2"], via: [], active: false, blocked: false, flash: 0 },
       { from: ["center", "c3"], to: ["east", "e3"], via: [[0.65, 0.70]], active: false, blocked: false, flash: 0 },
     ];
