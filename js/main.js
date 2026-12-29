@@ -8,6 +8,7 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayMessage = document.getElementById("overlay-message");
 const statusDot = document.getElementById("status-dot");
 const hudState = document.getElementById("hud-state");
+const hudContacts = document.getElementById("hud-contacts");
 const hudFps = document.getElementById("hud-fps");
 
 const btnStart = document.getElementById("btn-start");
@@ -23,9 +24,12 @@ const navReset = document.getElementById("nav-reset");
 
 const input = new InputManager(window);
 
-function updateHud(state, fps) {
+function updateHud(state, fps, stats) {
   hudState.textContent = state.toUpperCase();
   hudFps.textContent = String(fps);
+  if (stats && hudContacts) {
+    hudContacts.textContent = `${stats.active}/${stats.total}`;
+  }
 
   const isRunning = state === "running";
   statusDot.classList.toggle("running", isRunning);

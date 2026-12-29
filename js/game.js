@@ -1,5 +1,6 @@
 import { CONFIG } from "./config.js";
 import { AqueductEnvironment } from "./environment.js";
+import { CommutatorArrayManager } from "./commutator.js";
 
 export class Game {
   constructor(canvas, input, onStateChange = () => {}) {
@@ -8,6 +9,7 @@ export class Game {
     this.input = input;
     this.onStateChange = onStateChange;
     this.environment = new AqueductEnvironment();
+    this.commutators = new CommutatorArrayManager();
 
     this.width = 0;
     this.height = 0;
@@ -31,10 +33,45 @@ export class Game {
 
     this._loop = this._loop.bind(this);
     this.resize = this.resize.bind(this);
+    this._onPointerMove = this._onPointerMove.bind(this);
+    this._onPointerDown = this._onPointerDown.bind(this);
 
     window.addEventListener("resize", this.resize);
+    this.canvas.addEventListener("pointermove", this._onPointerMove);
+    this.canvas.addEventListener("pointerdown", this._onPointerDown);
     this.resize();
+    this._notify();
     this.render();
+  }
+
+  _notify() {
+    this.onStateChange(this.state, this.fps, this.commutators.getStats());
+  }
+
+  _getCanvasCoords(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+  }
+
+  _onPointerMove(event) {
+    const { x, y } = this._getCanvasCoords(event);
+    const overContact = this.commutators.handlePointerMove(x, y, this.width, this.height);
+    this.canvas.style.cursor = overContact ? "pointer" : "default";
+    if (this.state !== "running") {
+      this.render();
+    }
+  }
+
+  _onPointerDown(event) {
+    const { x, y } = this._getCanvasCoords(event);
+    const toggled = this.commutators.handleClick(x, y, this.width, this.height);
+    if (toggled) {
+      this._notify();
+      this.render();
+    }
   }
 
   resize() {
@@ -56,7 +93,7 @@ export class Game {
     if (this.state === "running") return;
     this.state = "running";
     this.lastTimestamp = performance.now();
-    this.onStateChange(this.state, this.fps);
+    this._notify();
     this.rafId = requestAnimationFrame(this._loop);
   }
 
@@ -67,7 +104,7 @@ export class Game {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.onStateChange(this.state, this.fps);
+    this._notify();
     this.render();
   }
 
@@ -84,12 +121,13 @@ export class Game {
     this.core.angle = 0;
     this.core.offsetX = 0;
     this.core.offsetY = 0;
+    this.commutators.reset();
     this.fps = 0;
     this._fpsFrames = 0;
     this._fpsTimer = 0;
     this.pause();
     this.state = "ready";
-    this.onStateChange(this.state, this.fps);
+    this._notify();
     this.render();
   }
 
@@ -106,7 +144,7 @@ export class Game {
       this.fps = Math.round(this._fpsFrames / this._fpsTimer);
       this._fpsFrames = 0;
       this._fpsTimer = 0;
-      this.onStateChange(this.state, this.fps);
+      this._notify();
     }
 
     this.update(dt);
@@ -143,6 +181,7 @@ export class Game {
     ctx.clearRect(0, 0, width, height);
 
     this.environment.render(ctx, width, height, this.elapsedTime);
+    this.commutators.render(ctx, width, height, this.elapsedTime);
     this._renderCommutatorCore(ctx, width * 0.5 + this.core.offsetX, height * 0.5 + this.core.offsetY);
   }
 
@@ -206,5 +245,7 @@ export class Game {
       cancelAnimationFrame(this.rafId);
     }
     window.removeEventListener("resize", this.resize);
+    this.canvas.removeEventListener("pointermove", this._onPointerMove);
+    this.canvas.removeEventListener("pointerdown", this._onPointerDown);
   }
 }
