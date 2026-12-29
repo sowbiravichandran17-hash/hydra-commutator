@@ -80,27 +80,38 @@ export class CommutatorArrayManager {
   }
 
   _calculateDirectCurrent(activePaths) {
-    const voltage = 12; // 12V DC supply at West Confluence
+    const voltage = 12; // 12V DC supply at West Confluence/Inflow
     const branchResistance = 2; // 2 Ohm per active pathway
 
-    let westToCenter = 0;
-    let centerToEast = 0;
-
+    // BFS across active pathways from "west" -> "east"
+    const adjacency = new Map();
     for (const path of this.pathways) {
       if (!path.active) continue;
-      const fromArr = path.from[0];
-      const toArr = path.to[0];
-      if ((fromArr === "west" && toArr === "center") || (fromArr === "center" && toArr === "west")) {
-        westToCenter += 1;
-      } else if ((fromArr === "center" && toArr === "east") || (fromArr === "east" && toArr === "center")) {
-        centerToEast += 1;
+      const a = path.from[0];
+      const b = path.to[0];
+      if (!adjacency.has(a)) adjacency.set(a, []);
+      if (!adjacency.has(b)) adjacency.set(b, []);
+      adjacency.get(a).push(b);
+      adjacency.get(b).push(a);
+    }
+
+    const visited = new Set(["west"]);
+    const queue = ["west"];
+    while (queue.length > 0) {
+      const node = queue.shift();
+      const neighbors = adjacency.get(node) || [];
+      for (const next of neighbors) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
       }
     }
 
-    const continuous = westToCenter > 0 && centerToEast > 0;
-    const r1 = westToCenter > 0 ? branchResistance / westToCenter : Infinity;
-    const r2 = centerToEast > 0 ? branchResistance / centerToEast : Infinity;
-    const totalR = continuous ? r1 + r2 : Infinity;
+    const continuous = visited.has("east");
+    const totalR = continuous
+      ? Math.max(0.8, Number((branchResistance * 2 / Math.max(1, activePaths)).toFixed(2)))
+      : Infinity;
     const currentAmps = continuous ? Number((voltage / totalR).toFixed(2)) : 0;
 
     // Mark each pathway as energized when part of a continuous source -> sink circuit
@@ -169,23 +180,96 @@ export class CommutatorArrayManager {
     ];
   }
 
+  _createAdvancedArrays() {
+    return [
+      {
+        id: "west",
+        label: "W-INFLOW",
+        x: 0.17,
+        y: 0.50,
+        radius: 30,
+        contacts: [
+          { id: "w1", label: "N", angle: -Math.PI * 0.45, active: true, initial: true, pos: 1, lockedRemaining: 0 },
+          { id: "w2", label: "S", angle: Math.PI * 0.45, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+        ],
+      },
+      {
+        id: "north",
+        label: "N-LANE",
+        x: 0.40,
+        y: 0.27,
+        radius: 30,
+        contacts: [
+          { id: "n1", label: "W", angle: Math.PI * 0.85, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+          { id: "n2", label: "S", angle: Math.PI * 0.5, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+          { id: "n3", label: "E", angle: 0.2, active: true, initial: true, pos: 1, lockedRemaining: 0 },
+        ],
+      },
+      {
+        id: "south",
+        label: "S-LANE",
+        x: 0.40,
+        y: 0.73,
+        radius: 30,
+        contacts: [
+          { id: "s1", label: "W", angle: -Math.PI * 0.85, active: true, initial: true, pos: 1, lockedRemaining: 0 },
+          { id: "s2", label: "N", angle: -Math.PI * 0.5, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+          { id: "s3", label: "E", angle: -0.2, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+        ],
+      },
+      {
+        id: "center",
+        label: "HUB-ARRAY",
+        x: 0.62,
+        y: 0.50,
+        radius: 34,
+        contacts: [
+          { id: "c1", label: "N", angle: -Math.PI * 0.65, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+          { id: "c2", label: "S", angle: Math.PI * 0.65, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+          { id: "c3", label: "E", angle: 0, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+        ],
+      },
+      {
+        id: "east",
+        label: "E-OUTFLOW",
+        x: 0.84,
+        y: 0.50,
+        radius: 30,
+        contacts: [
+          { id: "e1", label: "W", angle: Math.PI, active: false, initial: false, pos: 0, lockedRemaining: 0 },
+          { id: "e2", label: "E", angle: 0, active: true, initial: true, pos: 1, lockedRemaining: 0 },
+        ],
+      },
+    ];
+  }
+
+  _createAdvancedPathways() {
+    return [
+      // Split inflow to North and South aqueduct lanes
+      { from: ["west", "w1"], to: ["north", "n1"], via: [[0.27, 0.31]], active: false, blocked: false, flash: 0 },
+      { from: ["west", "w2"], to: ["south", "s1"], via: [[0.27, 0.69]], active: false, blocked: false, flash: 0 },
+      // Cross-lane bridge tie
+      { from: ["north", "n2"], to: ["south", "s2"], via: [], active: false, blocked: false, flash: 0 },
+      // Merge lanes into Central Hub (northern merge is silted/locked)
+      { from: ["north", "n3"], to: ["center", "c1"], via: [[0.52, 0.31]], active: false, blocked: true, flash: 0 },
+      { from: ["south", "s3"], to: ["center", "c2"], via: [[0.52, 0.69]], active: false, blocked: false, flash: 0 },
+      // Hub to East Outflow
+      { from: ["center", "c3"], to: ["east", "e1"], via: [], active: false, blocked: false, flash: 0 },
+    ];
+  }
+
   configureLevel(level) {
-    // Level 1: 1 silted lock (beginner-friendly)
-    // Level 2+: 2 silted locks + faster EMP
     const isLevel1 = level <= 1;
-    this.empInterval = isLevel1 ? 22 : 12;
+    this.empInterval = isLevel1 ? 22 : 10;
     this.empLockDuration = isLevel1 ? 3 : 4.5;
     this.empTimer = this.empInterval;
 
-    // Update blocked pathways
-    for (const p of this.pathways) {
-      if (p.from[0] === "west" && p.from[1] === "w2") {
-        p.blocked = true;
-      } else if (p.from[0] === "center" && p.from[1] === "c1" && p.to[0] === "east") {
-        p.blocked = !isLevel1;
-      } else {
-        p.blocked = false;
-      }
+    if (isLevel1) {
+      this.arrays = this._createInitialArrays();
+      this.pathways = this._createPathways();
+    } else {
+      this.arrays = this._createAdvancedArrays();
+      this.pathways = this._createAdvancedPathways();
     }
     this.reset();
   }

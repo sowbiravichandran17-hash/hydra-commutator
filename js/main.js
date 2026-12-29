@@ -7,6 +7,7 @@ const overlay = document.getElementById("overlay");
 const overlayTitle = document.getElementById("overlay-title");
 const overlayMessage = document.getElementById("overlay-message");
 const statusDot = document.getElementById("status-dot");
+const boardHint = document.querySelector(".board-hint");
 const hudState = document.getElementById("hud-state");
 const hudLevel = document.getElementById("hud-level");
 const hudTimer = document.getElementById("hud-timer");
@@ -33,6 +34,12 @@ function updateHud(state, fps, stats) {
   hudState.textContent = state.toUpperCase();
   if (stats && typeof stats.level === "number" && hudLevel) {
     hudLevel.textContent = String(stats.level).padStart(2, "0");
+    if (boardHint) {
+      boardHint.textContent =
+        stats.level <= 1
+          ? "Level 01 · Calm Delta (Training)"
+          : `Level ${String(stats.level).padStart(2, "0")} · Split Aqueduct Lanes (Advanced)`;
+    }
   }
   if (stats && typeof stats.objectivePercent === "number" && hudObjective && hudObjectiveBar) {
     hudObjective.textContent = `${stats.objectivePercent}%`;
