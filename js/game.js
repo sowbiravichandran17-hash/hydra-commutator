@@ -156,6 +156,7 @@ export class Game {
   update(dt) {
     this.elapsedTime += dt;
     this.core.angle += CONFIG.core.rotationSpeed * dt;
+    this.commutators.update(dt);
 
     let moveX = 0;
     let moveY = 0;

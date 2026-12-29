@@ -9,6 +9,7 @@ import { CONFIG } from "./config.js";
 export class CommutatorArrayManager {
   constructor() {
     this.hovered = null; // { arrayId, contactId } | null
+    this.pulses = []; // expanding click-feedback rings
     this.arrays = this._createInitialArrays();
   }
 
@@ -21,9 +22,9 @@ export class CommutatorArrayManager {
         y: 0.495,
         radius: 34,
         contacts: [
-          { id: "w1", label: "N", angle: -Math.PI * 0.65, active: true, initial: true },
-          { id: "w2", label: "W", angle: Math.PI, active: true, initial: true },
-          { id: "w3", label: "S", angle: Math.PI * 0.65, active: false, initial: false },
+          { id: "w1", label: "N", angle: -Math.PI * 0.65, active: true, initial: true, pos: 1 },
+          { id: "w2", label: "W", angle: Math.PI, active: true, initial: true, pos: 1 },
+          { id: "w3", label: "S", angle: Math.PI * 0.65, active: false, initial: false, pos: 0 },
         ],
       },
       {
@@ -33,10 +34,10 @@ export class CommutatorArrayManager {
         y: 0.50,
         radius: 56,
         contacts: [
-          { id: "c1", label: "N", angle: -Math.PI / 2, active: true, initial: true },
-          { id: "c2", label: "E", angle: 0, active: false, initial: false },
-          { id: "c3", label: "S", angle: Math.PI / 2, active: true, initial: true },
-          { id: "c4", label: "W", angle: Math.PI, active: true, initial: true },
+          { id: "c1", label: "N", angle: -Math.PI / 2, active: true, initial: true, pos: 1 },
+          { id: "c2", label: "E", angle: 0, active: false, initial: false, pos: 0 },
+          { id: "c3", label: "S", angle: Math.PI / 2, active: true, initial: true, pos: 1 },
+          { id: "c4", label: "W", angle: Math.PI, active: true, initial: true, pos: 1 },
         ],
       },
       {
@@ -46,9 +47,9 @@ export class CommutatorArrayManager {
         y: 0.505,
         radius: 34,
         contacts: [
-          { id: "e1", label: "N", angle: -Math.PI * 0.35, active: false, initial: false },
-          { id: "e2", label: "E", angle: 0, active: true, initial: true },
-          { id: "e3", label: "S", angle: Math.PI * 0.35, active: false, initial: false },
+          { id: "e1", label: "N", angle: -Math.PI * 0.35, active: false, initial: false, pos: 0 },
+          { id: "e2", label: "E", angle: 0, active: true, initial: true, pos: 1 },
+          { id: "e3", label: "S", angle: Math.PI * 0.35, active: false, initial: false, pos: 0 },
         ],
       },
     ];
@@ -58,9 +59,33 @@ export class CommutatorArrayManager {
     for (const arr of this.arrays) {
       for (const c of arr.contacts) {
         c.active = c.initial;
+        c.pos = c.initial ? 1 : 0;
       }
     }
+    this.pulses = [];
     this.hovered = null;
+  }
+
+  update(dt) {
+    const speed = 9;
+    for (const arr of this.arrays) {
+      for (const c of arr.contacts) {
+        const target = c.active ? 1 : 0;
+        const diff = target - c.pos;
+        if (Math.abs(diff) < 0.005) {
+          c.pos = target;
+        } else {
+          c.pos += diff * Math.min(1, speed * dt);
+        }
+      }
+    }
+
+    for (let i = this.pulses.length - 1; i >= 0; i -= 1) {
+      this.pulses[i].age += dt;
+      if (this.pulses[i].age >= this.pulses[i].duration) {
+        this.pulses.splice(i, 1);
+      }
+    }
   }
 
   getStats() {
@@ -78,15 +103,22 @@ export class CommutatorArrayManager {
   _getContactPosition(arr, contact, width, height) {
     const cx = arr.x * width;
     const cy = arr.y * height;
-    const armOffset = contact.active ? arr.radius : arr.radius + 13;
+    const onRadius = arr.radius;
+    const offRadius = arr.radius + 16;
+    const t = typeof contact.pos === "number" ? contact.pos : contact.active ? 1 : 0;
+    const armOffset = offRadius + (onRadius - offRadius) * t;
     return {
       cx,
       cy,
+      onX: cx + Math.cos(contact.angle) * onRadius,
+      onY: cy + Math.sin(contact.angle) * onRadius,
+      offX: cx + Math.cos(contact.angle) * offRadius,
+      offY: cy + Math.sin(contact.angle) * offRadius,
       px: cx + Math.cos(contact.angle) * armOffset,
       py: cy + Math.sin(contact.angle) * armOffset,
-      anchorX: cx + Math.cos(contact.angle) * (arr.radius + 20),
-      anchorY: cy + Math.sin(contact.angle) * (arr.radius + 20),
-      hitRadius: 15,
+      anchorX: cx + Math.cos(contact.angle) * (arr.radius + 26),
+      anchorY: cy + Math.sin(contact.angle) * (arr.radius + 26),
+      hitRadius: 16,
     };
   }
 
@@ -114,6 +146,14 @@ export class CommutatorArrayManager {
     const hit = this.hitTest(x, y, width, height);
     if (!hit) return false;
     hit.contact.active = !hit.contact.active;
+    const pos = this._getContactPosition(hit.array, hit.contact, width, height);
+    this.pulses.push({
+      x: pos.px,
+      y: pos.py,
+      color: hit.contact.active ? "52, 211, 153" : "251, 191, 36",
+      age: 0,
+      duration: 0.38,
+    });
     return true;
   }
 
@@ -167,6 +207,26 @@ export class CommutatorArrayManager {
           this.hovered.arrayId === arr.id &&
           this.hovered.contactId === contact.id;
 
+        // Recessed track groove showing both ON (inner) and OFF (outer) positions
+        ctx.strokeStyle = "rgba(7, 11, 18, 0.9)";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(pos.offX, pos.offY);
+        ctx.lineTo(pos.onX, pos.onY);
+        ctx.stroke();
+
+        // Position stop pips (inner = engaged, outer = retracted)
+        ctx.fillStyle = contact.active ? "#34d399" : "#3a4654";
+        ctx.beginPath();
+        ctx.arc(pos.onX, pos.onY, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = !contact.active ? "#fbbf24" : "#3a4654";
+        ctx.beginPath();
+        ctx.arc(pos.offX, pos.offY, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
         // Mounting strut from outer anchor to brush contact
         ctx.strokeStyle = contact.active ? CONFIG.colors.brassLight : CONFIG.colors.ironDark;
         ctx.lineWidth = 3;
@@ -174,6 +234,12 @@ export class CommutatorArrayManager {
         ctx.moveTo(pos.anchorX, pos.anchorY);
         ctx.lineTo(pos.px, pos.py);
         ctx.stroke();
+
+        // Anchor status LED indicator
+        ctx.fillStyle = contact.active ? "#34d399" : "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(pos.anchorX, pos.anchorY, 3, 0, Math.PI * 2);
+        ctx.fill();
 
         // Active glow ring
         if (contact.active) {
@@ -189,7 +255,7 @@ export class CommutatorArrayManager {
           ? "#ffffff"
           : contact.active
           ? "#a7f3d0"
-          : "#5b6a7a";
+          : "#fbbf24";
         ctx.lineWidth = isHovered ? 2.5 : 1.8;
         ctx.beginPath();
         ctx.arc(pos.px, pos.py, 9, 0, Math.PI * 2);
@@ -197,11 +263,22 @@ export class CommutatorArrayManager {
         ctx.stroke();
 
         // Inner contact label
-        ctx.fillStyle = contact.active ? "#06231a" : "#9fb0c2";
+        ctx.fillStyle = contact.active ? "#06231a" : "#e2ecf8";
         ctx.font = "bold 9px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(contact.label, pos.px, pos.py + 0.5);
+
+        // Hover state tooltip showing exact switch position (ON / OFF)
+        if (isHovered) {
+          const stateText = contact.active ? "ON" : "OFF";
+          const tipY = pos.py - 18;
+          ctx.font = "bold 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.fillStyle = "rgba(7, 11, 18, 0.9)";
+          ctx.fillRect(pos.px - 14, tipY - 6, 28, 12);
+          ctx.fillStyle = contact.active ? "#34d399" : "#fbbf24";
+          ctx.fillText(stateText, pos.px, tipY);
+        }
       }
 
       // Small array label badge below the ring
@@ -215,6 +292,18 @@ export class CommutatorArrayManager {
       ctx.fillRect(cx - padW / 2, labelY - 2, padW, 14);
       ctx.fillStyle = isEnergized ? "#a7f3d0" : "#8aa2bf";
       ctx.fillText(text, cx, labelY);
+    }
+
+    // Expanding click-feedback ripple rings
+    for (const p of this.pulses) {
+      const progress = p.age / p.duration;
+      const radius = 10 + progress * 22;
+      const alpha = (1 - progress) * 0.7;
+      ctx.strokeStyle = `rgba(${p.color}, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
     }
   }
 }
