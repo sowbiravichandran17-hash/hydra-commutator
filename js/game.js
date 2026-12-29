@@ -1,4 +1,5 @@
 import { CONFIG } from "./config.js";
+import { AqueductEnvironment } from "./environment.js";
 
 export class Game {
   constructor(canvas, input, onStateChange = () => {}) {
@@ -6,6 +7,7 @@ export class Game {
     this.ctx = canvas.getContext("2d");
     this.input = input;
     this.onStateChange = onStateChange;
+    this.environment = new AqueductEnvironment();
 
     this.width = 0;
     this.height = 0;
@@ -19,7 +21,7 @@ export class Game {
     this._fpsFrames = 0;
     this._fpsTimer = 0;
 
-    // Placeholder core entity to confirm the game loop and canvas are active
+    // Interactive commutator core resting over the central basin
     this.core = {
       angle: 0,
       offsetX: 0,
@@ -140,36 +142,8 @@ export class Game {
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
 
-    this._renderGrid(ctx, width, height);
+    this.environment.render(ctx, width, height, this.elapsedTime);
     this._renderCommutatorCore(ctx, width * 0.5 + this.core.offsetX, height * 0.5 + this.core.offsetY);
-  }
-
-  _renderGrid(ctx, width, height) {
-    const step = CONFIG.gridSize;
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-
-    ctx.strokeStyle = CONFIG.colors.gridLine;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-
-    for (let x = cx % step; x < width; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = cy % step; y < height; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = CONFIG.colors.axisLine;
-    ctx.beginPath();
-    ctx.moveTo(cx, 0);
-    ctx.lineTo(cx, height);
-    ctx.moveTo(0, cy);
-    ctx.lineTo(width, cy);
-    ctx.stroke();
   }
 
   _renderCommutatorCore(ctx, cx, cy) {
@@ -178,17 +152,17 @@ export class Game {
     const radius = baseRadius * pulse;
 
     // Outer ambient glow
-    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius * 1.6);
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius * 1.5);
     glow.addColorStop(0, CONFIG.colors.coreGlow);
-    glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+    glow.addColorStop(1, "rgba(56, 210, 224, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius * 1.6, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius * 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Commutator ring
+    // Brass commutator ring
     ctx.strokeStyle = CONFIG.colors.ring;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -199,8 +173,8 @@ export class Game {
       const nx = cx + Math.cos(theta) * radius;
       const ny = cy + Math.sin(theta) * radius;
 
-      ctx.strokeStyle = i % 2 === 0 ? CONFIG.colors.corePrimary : CONFIG.colors.coreSecondary;
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = i % 2 === 0 ? CONFIG.colors.brassLight : CONFIG.colors.coreSecondary;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(nx, ny);
@@ -210,12 +184,20 @@ export class Game {
       ctx.beginPath();
       ctx.arc(nx, ny, nodeRadius, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.strokeStyle = CONFIG.colors.brassLight;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
     }
 
-    // Center hub
+    // Center brass/ivory hub
+    ctx.fillStyle = CONFIG.colors.brassDark;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = "#e2ecf8";
     ctx.beginPath();
-    ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
