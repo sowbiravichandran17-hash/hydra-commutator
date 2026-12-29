@@ -2,13 +2,24 @@ import { InputManager } from "./input.js";
 import { Game } from "./game.js";
 
 const canvas = document.getElementById("game-canvas");
+const workspace = document.getElementById("workspace");
 const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlay-title");
+const overlayMessage = document.getElementById("overlay-message");
 const statusDot = document.getElementById("status-dot");
 const hudState = document.getElementById("hud-state");
 const hudFps = document.getElementById("hud-fps");
+
 const btnStart = document.getElementById("btn-start");
+const btnOverlayReset = document.getElementById("btn-overlay-reset");
 const btnPause = document.getElementById("btn-pause");
 const btnReset = document.getElementById("btn-reset");
+const btnToggleGuide = document.getElementById("btn-toggle-guide");
+const btnClosePanel = document.getElementById("btn-close-panel");
+
+const navPlay = document.getElementById("nav-play");
+const navInstructions = document.getElementById("nav-instructions");
+const navReset = document.getElementById("nav-reset");
 
 const input = new InputManager(window);
 
@@ -21,14 +32,48 @@ function updateHud(state, fps) {
   overlay.classList.toggle("hidden", isRunning);
   btnPause.disabled = state === "ready";
   btnPause.textContent = isRunning ? "Pause" : "Resume";
-  btnStart.textContent = state === "paused" ? "Resume" : "Start";
+  btnStart.textContent = state === "paused" ? "Resume Game" : "Start Game";
+
+  if (state === "paused") {
+    overlayTitle.textContent = "Simulation Paused";
+    overlayMessage.textContent = "Review node positions or resume when ready.";
+  } else if (state === "ready") {
+    overlayTitle.textContent = "Hydra Commutator";
+    overlayMessage.textContent = "Position your nodes, balance power channels, and outmaneuver the grid.";
+  }
 }
 
 const game = new Game(canvas, input, updateHud);
 
+function setInstructionPanelVisible(visible) {
+  workspace.classList.toggle("panel-hidden", !visible);
+  navInstructions.classList.toggle("active", visible);
+  navInstructions.setAttribute("aria-expanded", String(visible));
+  btnToggleGuide.textContent = visible ? "Hide Guide" : "Show Guide";
+  // Resize canvas after layout grid changes
+  requestAnimationFrame(() => game.resize());
+}
+
+function toggleInstructionPanel() {
+  const isHidden = workspace.classList.contains("panel-hidden");
+  setInstructionPanelVisible(isHidden);
+}
+
 btnStart.addEventListener("click", () => game.start());
+btnOverlayReset.addEventListener("click", () => game.reset());
 btnPause.addEventListener("click", () => game.togglePause());
 btnReset.addEventListener("click", () => game.reset());
+navReset.addEventListener("click", () => game.reset());
+
+navPlay.addEventListener("click", () => {
+  if (game.state !== "running") {
+    game.start();
+  }
+});
+
+navInstructions.addEventListener("click", toggleInstructionPanel);
+btnToggleGuide.addEventListener("click", toggleInstructionPanel);
+btnClosePanel.addEventListener("click", () => setInstructionPanelVisible(false));
 
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space") {

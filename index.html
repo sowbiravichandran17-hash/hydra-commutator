@@ -7,16 +7,31 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div id="app">
-    <header class="hud-bar hud-top">
+  <div id="app" class="strategy-shell">
+    <!-- Title & Top Navigation Bar -->
+    <header class="top-bar">
       <div class="brand">
-        <span class="status-dot" id="status-dot"></span>
-        <h1>HYDRA COMMUTATOR</h1>
+        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>HYDRA COMMUTATOR</h1>
+          <span class="subtitle">2D Tactical Strategy</span>
+        </div>
       </div>
-      <div class="hud-metrics">
+
+      <nav class="top-nav" aria-label="Primary navigation">
+        <button type="button" id="nav-play" class="nav-btn active">Play</button>
+        <button type="button" id="nav-instructions" class="nav-btn" aria-expanded="true" aria-controls="instruction-panel">Instructions</button>
+        <button type="button" id="nav-reset" class="nav-btn">Reset</button>
+      </nav>
+
+      <div class="hud-metrics" aria-label="Game status metrics">
         <div class="metric">
           <span class="label">STATE</span>
           <span class="value" id="hud-state">READY</span>
+        </div>
+        <div class="metric">
+          <span class="label">TURN</span>
+          <span class="value" id="hud-turn">01</span>
         </div>
         <div class="metric">
           <span class="label">FPS</span>
@@ -25,27 +40,72 @@
       </div>
     </header>
 
-    <main class="canvas-stage">
-      <canvas id="game-canvas" aria-label="Hydra Commutator game canvas"></canvas>
-
-      <div class="overlay" id="overlay">
-        <div class="overlay-card">
-          <h2>Hydra Commutator</h2>
-          <p>Game environment initialized. Ready to launch.</p>
-          <button type="button" id="btn-start" class="btn btn-primary">Start</button>
+    <!-- Main Workspace: Gameplay Area + Instruction Panel -->
+    <div class="workspace" id="workspace">
+      <section class="gameplay-area" aria-label="Gameplay area">
+        <div class="board-header">
+          <span class="board-title">Tactical Grid</span>
+          <span class="board-hint">Sector 01 · Standby</span>
         </div>
-      </div>
-    </main>
 
-    <footer class="hud-bar hud-bottom">
-      <div class="controls-hint">
-        <span><kbd>Space</kbd> Start / Pause</span>
-        <span><kbd>R</kbd> Reset</span>
-        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+        <div class="canvas-stage">
+          <canvas id="game-canvas" aria-label="Hydra Commutator game canvas"></canvas>
+
+          <div class="overlay" id="overlay">
+            <div class="overlay-card">
+              <p class="overlay-eyebrow">Command Interface</p>
+              <h2 id="overlay-title">Hydra Commutator</h2>
+              <p id="overlay-message">Position your nodes, balance power channels, and outmaneuver the grid.</p>
+              <div class="overlay-actions">
+                <button type="button" id="btn-start" class="btn btn-primary">Start Game</button>
+                <button type="button" id="btn-overlay-reset" class="btn">Reset Board</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="instruction-panel" id="instruction-panel" aria-label="Instructions and controls">
+        <div class="panel-header">
+          <h2>Instructions</h2>
+          <button type="button" id="btn-close-panel" class="icon-btn" aria-label="Hide instructions">×</button>
+        </div>
+
+        <div class="panel-section">
+          <h3>Objective</h3>
+          <p>Route energy through the commutator nodes and stabilize the central core before your turn limit expires.</p>
+        </div>
+
+        <div class="panel-section">
+          <h3>How to Play</h3>
+          <ol class="steps-list">
+            <li>Press <strong>Start Game</strong> or <kbd>Space</kbd> to activate the grid.</li>
+            <li>Reposition the commutator core across the tactical grid.</li>
+            <li>Pause anytime to review node alignment and plan your next move.</li>
+          </ol>
+        </div>
+
+        <div class="panel-section">
+          <h3>Controls</h3>
+          <ul class="controls-list">
+            <li><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move core</span></li>
+            <li><span class="key-group"><kbd>Arrows</kbd></span><span>Move core (alt)</span></li>
+            <li><span class="key-group"><kbd>Space</kbd></span><span>Start / Pause</span></li>
+            <li><span class="key-group"><kbd>R</kbd></span><span>Reset board</span></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Action & Navigation Bar -->
+    <footer class="bottom-bar">
+      <div class="status-note">
+        <span>Use <kbd>Space</kbd> to start or pause simulation</span>
       </div>
-      <div class="hud-actions">
+      <div class="action-buttons">
         <button type="button" id="btn-pause" class="btn" disabled>Pause</button>
         <button type="button" id="btn-reset" class="btn">Reset</button>
+        <button type="button" id="btn-toggle-guide" class="btn">Hide Guide</button>
       </div>
     </footer>
   </div>
