@@ -108,7 +108,19 @@ export class CommutatorArrayManager {
       }
     }
 
-    const continuous = visited.has("east");
+    const hasSplitLanes =
+      this.arrays.some((a) => a.id === "north") &&
+      this.arrays.some((a) => a.id === "south");
+
+    const targets = hasSplitLanes
+      ? [
+          { id: "north", label: "N-LANE", active: visited.has("north") },
+          { id: "south", label: "S-LANE", active: visited.has("south") },
+        ]
+      : [];
+
+    const allTargetsActive = targets.every((t) => t.active);
+    const continuous = visited.has("east") && allTargetsActive;
     const totalR = continuous
       ? Math.max(0.8, Number((branchResistance * 2 / Math.max(1, activePaths)).toFixed(2)))
       : Infinity;
@@ -127,6 +139,8 @@ export class CommutatorArrayManager {
       statusLabel: continuous ? "FLOWING" : "OPEN",
       activePaths,
       totalPaths: this.pathways.length,
+      targets,
+      eastReached: visited.has("east"),
     };
   }
 
@@ -711,6 +725,24 @@ export class CommutatorArrayManager {
       ctx.fillRect(cx - padW / 2, labelY - 2, padW, 14);
       ctx.fillStyle = isEnergized ? "#a7f3d0" : "#8aa2bf";
       ctx.fillText(text, cx, labelY);
+
+      // Independent split-lane target indicator (Level 2+)
+      if (this.dcStatus.targets && this.dcStatus.targets.length > 0) {
+        const target = this.dcStatus.targets.find((t) => t.id === arr.id);
+        if (target) {
+          const tText = target.active ? `TARGET ${target.label}: ON` : `TARGET ${target.label}: OFF`;
+          const ty = cy - arr.radius - 40;
+          ctx.font = "bold 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+          const tw = ctx.measureText(tText).width + 12;
+          ctx.fillStyle = "rgba(7, 11, 18, 0.88)";
+          ctx.fillRect(cx - tw / 2, ty - 2, tw, 13);
+          ctx.strokeStyle = target.active ? "#34d399" : "#fbbf24";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cx - tw / 2, ty - 2, tw, 13);
+          ctx.fillStyle = target.active ? "#34d399" : "#fbbf24";
+          ctx.fillText(tText, cx, ty + 0.5);
+        }
+      }
     }
 
     // Expanding EMP shockwave rings

@@ -52,23 +52,30 @@ export class Game {
     const stats = this.commutators.getStats();
     const dc = stats.dcStatus;
     // Objective progress: 50% for Stage 1 active, 50% for Stage 2 active (100% = continuous flow)
-    let stagesComplete = 0;
-    const westCenterOpen = this.commutators.pathways.some(
-      (p) => p.active && ((p.from[0] === "west" && p.to[0] === "center") || (p.from[0] === "center" && p.to[0] === "west"))
-    );
-    const centerEastOpen = this.commutators.pathways.some(
-      (p) => p.active && ((p.from[0] === "center" && p.to[0] === "east") || (p.from[0] === "east" && p.to[0] === "center"))
-    );
-    if (westCenterOpen) stagesComplete += 1;
-    if (centerEastOpen) stagesComplete += 1;
-    const objectivePercent = dc.continuous ? 100 : stagesComplete * 50;
+    let objectivePercent = 0;
+    if (dc.targets && dc.targets.length > 0) {
+      const litTargets = dc.targets.filter((t) => t.active).length;
+      objectivePercent = dc.continuous
+        ? 100
+        : litTargets * 33 + (dc.eastReached ? 34 : 0);
+    } else {
+      let stagesComplete = 0;
+      const westCenterOpen = this.commutators.pathways.some(
+        (p) => p.active && ((p.from[0] === "west" && p.to[0] === "center") || (p.from[0] === "center" && p.to[0] === "west"))
+      );
+      const centerEastOpen = this.commutators.pathways.some(
+        (p) => p.active && ((p.from[0] === "center" && p.to[0] === "east") || (p.from[0] === "east" && p.to[0] === "center"))
+      );
+      if (westCenterOpen) stagesComplete += 1;
+      if (centerEastOpen) stagesComplete += 1;
+      objectivePercent = dc.continuous ? 100 : stagesComplete * 50;
+    }
 
     this.onStateChange(this.state, this.fps, {
       ...stats,
       level: this.level,
       timeRemaining: this.timeRemaining,
       objectivePercent,
-      stagesComplete,
     });
   }
 
