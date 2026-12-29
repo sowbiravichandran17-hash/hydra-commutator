@@ -14,20 +14,44 @@ export class CommutatorArrayManager {
     this.floats = []; // rising ON/OFF feedback labels
     this.arrays = this._createInitialArrays();
     this.pathways = this._createPathways();
+    this.recomputePathways(false);
   }
 
   _createPathways() {
     return [
       // West confluence -> Central Hub
-      { from: ["west", "w1"], to: ["center", "c1"], via: [[0.35, 0.30]] },
-      { from: ["west", "w2"], to: ["center", "c4"], via: [] },
-      { from: ["west", "w3"], to: ["center", "c3"], via: [[0.35, 0.70]] },
+      { from: ["west", "w1"], to: ["center", "c1"], via: [[0.35, 0.30]], active: false, flash: 0 },
+      { from: ["west", "w2"], to: ["center", "c4"], via: [], active: false, flash: 0 },
+      { from: ["west", "w3"], to: ["center", "c3"], via: [[0.35, 0.70]], active: false, flash: 0 },
 
       // Central Hub -> East confluence
-      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]] },
-      { from: ["center", "c2"], to: ["east", "e2"], via: [] },
-      { from: ["center", "c3"], to: ["east", "e3"], via: [[0.65, 0.70]] },
+      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]], active: false, flash: 0 },
+      { from: ["center", "c2"], to: ["east", "e2"], via: [], active: false, flash: 0 },
+      { from: ["center", "c3"], to: ["east", "e3"], via: [[0.65, 0.70]], active: false, flash: 0 },
     ];
+  }
+
+  recomputePathways(emitFlash = true) {
+    let activated = 0;
+    let deactivated = 0;
+    let activePaths = 0;
+
+    for (const path of this.pathways) {
+      const start = this._findContact(path.from[0], path.from[1]);
+      const end = this._findContact(path.to[0], path.to[1]);
+      const nextActive = Boolean(start && end && start.contact.active && end.contact.active);
+
+      if (nextActive !== path.active) {
+        if (nextActive) activated += 1;
+        else deactivated += 1;
+        if (emitFlash) path.flash = 1;
+      }
+
+      path.active = nextActive;
+      if (nextActive) activePaths += 1;
+    }
+
+    return { activated, deactivated, activePaths, totalPaths: this.pathways.length };
   }
 
   _findContact(arrayId, contactId) {
@@ -91,6 +115,10 @@ export class CommutatorArrayManager {
     this.pulses = [];
     this.floats = [];
     this.hovered = null;
+    for (const p of this.pathways) {
+      p.flash = 0;
+    }
+    this.recomputePathways(false);
   }
 
   _getFlatContacts() {
@@ -131,6 +159,7 @@ export class CommutatorArrayManager {
 
   _toggleContact(arr, contact, width, height) {
     contact.active = !contact.active;
+    const pathDelta = this.recomputePathways(true);
     const pos = this._getContactPosition(arr, contact, width, height);
     this.pulses.push({
       x: pos.px,
@@ -147,7 +176,7 @@ export class CommutatorArrayManager {
       age: 0,
       duration: 0.65,
     });
-    return { array: arr, contact };
+    return { array: arr, contact, pathDelta };
   }
 
   update(dt) {
@@ -175,6 +204,12 @@ export class CommutatorArrayManager {
       this.floats[i].age += dt;
       if (this.floats[i].age >= this.floats[i].duration) {
         this.floats.splice(i, 1);
+      }
+    }
+
+    for (const path of this.pathways) {
+      if (path.flash > 0) {
+        path.flash = Math.max(0, path.flash - dt * 2.4);
       }
     }
   }
@@ -441,7 +476,8 @@ export class CommutatorArrayManager {
 
       const sPos = this._getContactPosition(start.arr, start.contact, width, height);
       const ePos = this._getContactPosition(end.arr, end.contact, width, height);
-      const active = start.contact.active && end.contact.active;
+      const active = path.active;
+      const flash = path.flash || 0;
 
       const trace = () => {
         ctx.beginPath();
@@ -460,16 +496,16 @@ export class CommutatorArrayManager {
       ctx.stroke();
 
       if (active) {
-        // Outer DC glow halo
+        // Outer DC glow halo (brightens briefly on switch activation)
         trace();
-        ctx.strokeStyle = "rgba(56, 224, 240, 0.28)";
-        ctx.lineWidth = 10;
+        ctx.strokeStyle = `rgba(56, 224, 240, ${(0.28 + flash * 0.45).toFixed(3)})`;
+        ctx.lineWidth = 10 + flash * 8;
         ctx.stroke();
 
         // Bright energized DC core line
         trace();
-        ctx.strokeStyle = "#5eead4";
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = flash > 0.35 ? "#ecfeff" : "#5eead4";
+        ctx.lineWidth = 2.4 + flash * 1.4;
         ctx.stroke();
 
         // Animated direct-current flow pulses traveling along the pathway
@@ -481,7 +517,14 @@ export class CommutatorArrayManager {
         ctx.stroke();
         ctx.setLineDash([]);
       } else {
-        // Inactive dashed wire line
+        // Inactive dashed wire line (brief amber flash when deactivated)
+        if (flash > 0) {
+          trace();
+          ctx.strokeStyle = `rgba(251, 191, 36, ${(flash * 0.55).toFixed(3)})`;
+          ctx.lineWidth = 4 + flash * 4;
+          ctx.setLineDash([]);
+          ctx.stroke();
+        }
         trace();
         ctx.strokeStyle = "rgba(138, 162, 191, 0.3)";
         ctx.lineWidth = 1.5;

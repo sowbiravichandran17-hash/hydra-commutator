@@ -66,13 +66,21 @@ export class Game {
     }
   }
 
+  _formatFlipFeedback(result) {
+    const stateLabel = result.contact.active ? "ON" : "OFF";
+    const { activated, deactivated, activePaths, totalPaths } = result.pathDelta;
+    let deltaNote = "";
+    if (activated > 0) deltaNote = ` (+${activated} path)`;
+    else if (deactivated > 0) deltaNote = ` (-${deactivated} path)`;
+    return `${result.array.label} · ${result.contact.label} → ${stateLabel}${deltaNote} · ${activePaths}/${totalPaths} DC active`;
+  }
+
   _onPointerDown(event) {
     const { x, y } = this._getCanvasCoords(event);
     const result = this.commutators.handleClick(x, y, this.width, this.height);
     if (result) {
       this._notify();
-      const stateLabel = result.contact.active ? "ON" : "OFF";
-      this.onFeedback(`${result.array.label} · ${result.contact.label} → ${stateLabel}`, result.contact.active);
+      this.onFeedback(this._formatFlipFeedback(result), result.contact.active);
       this.render();
     }
   }
@@ -97,8 +105,7 @@ export class Game {
     const result = this.commutators.flipSelected(this.width, this.height);
     if (result) {
       this._notify();
-      const stateLabel = result.contact.active ? "ON" : "OFF";
-      this.onFeedback(`${result.array.label} · ${result.contact.label} → ${stateLabel}`, result.contact.active);
+      this.onFeedback(this._formatFlipFeedback(result), result.contact.active);
       this.render();
     }
   }
