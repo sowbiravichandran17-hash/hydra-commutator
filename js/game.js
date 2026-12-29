@@ -192,6 +192,21 @@ export class Game {
     }
   }
 
+  continueNextLevel() {
+    this.level += 1;
+    this.levelDuration = this.level <= 1 ? 90 : 60;
+    this.timeRemaining = this.levelDuration;
+    this.commutators.configureLevel(this.level);
+    this.core.angle = 0;
+    this.core.offsetX = 0;
+    this.core.offsetY = 0;
+    this.state = "running";
+    this.lastTimestamp = performance.now();
+    this._notify();
+    this.onFeedback(`Level ${String(this.level).padStart(2, "0")} started`, null);
+    this.rafId = requestAnimationFrame(this._loop);
+  }
+
   reset() {
     this.elapsedTime = 0;
     this.timeRemaining = this.levelDuration;

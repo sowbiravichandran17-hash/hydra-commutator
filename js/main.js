@@ -16,6 +16,7 @@ const hudObjectiveBar = document.getElementById("hud-objective-bar");
 const hudFeedback = document.getElementById("hud-feedback");
 
 const btnStart = document.getElementById("btn-start");
+const btnContinue = document.getElementById("btn-continue");
 const btnOverlayReset = document.getElementById("btn-overlay-reset");
 const btnPause = document.getElementById("btn-pause");
 const btnReset = document.getElementById("btn-reset");
@@ -58,11 +59,12 @@ function updateHud(state, fps, stats) {
   overlay.classList.toggle("hidden", isRunning);
   btnPause.disabled = state !== "running" && state !== "paused";
   btnPause.textContent = isRunning ? "Pause" : "Resume";
+  const isVictory = state === "victory";
+  btnStart.hidden = isVictory;
+  btnContinue.hidden = !isVictory;
   btnStart.textContent =
     state === "paused"
       ? "Resume Game"
-      : state === "victory"
-      ? "Play Again"
       : state === "timeout"
       ? "Retry Level"
       : "Start Game";
@@ -71,8 +73,10 @@ function updateHud(state, fps, stats) {
     overlayTitle.textContent = "Simulation Paused";
     overlayMessage.textContent = "Review node positions or resume when ready.";
   } else if (state === "victory") {
-    overlayTitle.textContent = "Grid Stabilized!";
-    overlayMessage.textContent = `Continuous DC flow restored with ${stats.timeRemaining.toFixed(1)}s remaining.`;
+    const lvl = String(stats?.level ?? 1).padStart(2, "0");
+    const amps = stats?.dcStatus ? stats.dcStatus.currentAmps.toFixed(1) : "0.0";
+    overlayTitle.textContent = `Level ${lvl} Complete!`;
+    overlayMessage.textContent = `Continuous DC flow achieved (${amps}A) with ${stats.timeRemaining.toFixed(1)}s remaining.`;
   } else if (state === "timeout") {
     overlayTitle.textContent = "Time Expired";
     overlayMessage.textContent = "The aqueduct timed out before continuous DC flow was established.";
@@ -106,6 +110,7 @@ function toggleInstructionPanel() {
 }
 
 btnStart.addEventListener("click", () => game.start());
+btnContinue.addEventListener("click", () => game.continueNextLevel());
 btnOverlayReset.addEventListener("click", () => game.reset());
 btnPause.addEventListener("click", () => game.togglePause());
 btnReset.addEventListener("click", () => game.reset());

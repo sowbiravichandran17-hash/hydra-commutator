@@ -169,6 +169,27 @@ export class CommutatorArrayManager {
     ];
   }
 
+  configureLevel(level) {
+    // Level 1: 1 silted lock (beginner-friendly)
+    // Level 2+: 2 silted locks + faster EMP
+    const isLevel1 = level <= 1;
+    this.empInterval = isLevel1 ? 22 : 12;
+    this.empLockDuration = isLevel1 ? 3 : 4.5;
+    this.empTimer = this.empInterval;
+
+    // Update blocked pathways
+    for (const p of this.pathways) {
+      if (p.from[0] === "west" && p.from[1] === "w2") {
+        p.blocked = true;
+      } else if (p.from[0] === "center" && p.from[1] === "c1" && p.to[0] === "east") {
+        p.blocked = !isLevel1;
+      } else {
+        p.blocked = false;
+      }
+    }
+    this.reset();
+  }
+
   reset() {
     for (const arr of this.arrays) {
       for (const c of arr.contacts) {
