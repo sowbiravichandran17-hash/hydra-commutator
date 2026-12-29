@@ -8,10 +8,11 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayMessage = document.getElementById("overlay-message");
 const statusDot = document.getElementById("status-dot");
 const hudState = document.getElementById("hud-state");
+const hudLevel = document.getElementById("hud-level");
 const hudTimer = document.getElementById("hud-timer");
 const hudDcFlow = document.getElementById("hud-dc-flow");
-const hudContacts = document.getElementById("hud-contacts");
-const hudFps = document.getElementById("hud-fps");
+const hudObjective = document.getElementById("hud-objective");
+const hudObjectiveBar = document.getElementById("hud-objective-bar");
 const hudFeedback = document.getElementById("hud-feedback");
 
 const btnStart = document.getElementById("btn-start");
@@ -29,9 +30,13 @@ const input = new InputManager(window);
 
 function updateHud(state, fps, stats) {
   hudState.textContent = state.toUpperCase();
-  hudFps.textContent = String(fps);
-  if (stats && hudContacts) {
-    hudContacts.textContent = `${stats.active}/${stats.total}`;
+  if (stats && typeof stats.level === "number" && hudLevel) {
+    hudLevel.textContent = String(stats.level).padStart(2, "0");
+  }
+  if (stats && typeof stats.objectivePercent === "number" && hudObjective && hudObjectiveBar) {
+    hudObjective.textContent = `${stats.objectivePercent}%`;
+    hudObjectiveBar.style.width = `${stats.objectivePercent}%`;
+    hudObjective.style.color = stats.objectivePercent === 100 ? "#34d399" : "#38bdf8";
   }
   if (stats && typeof stats.timeRemaining === "number" && hudTimer) {
     hudTimer.textContent = `${stats.timeRemaining.toFixed(1)}s`;

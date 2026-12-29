@@ -17,6 +17,7 @@ export class Game {
     this.dpr = 1;
 
     this.state = "ready"; // "ready" | "running" | "paused" | "victory" | "timeout"
+    this.level = 1;
     this.rafId = null;
     this.lastTimestamp = 0;
     this.elapsedTime = 0;
@@ -48,9 +49,26 @@ export class Game {
   }
 
   _notify() {
+    const stats = this.commutators.getStats();
+    const dc = stats.dcStatus;
+    // Objective progress: 50% for Stage 1 active, 50% for Stage 2 active (100% = continuous flow)
+    let stagesComplete = 0;
+    const westCenterOpen = this.commutators.pathways.some(
+      (p) => p.active && ((p.from[0] === "west" && p.to[0] === "center") || (p.from[0] === "center" && p.to[0] === "west"))
+    );
+    const centerEastOpen = this.commutators.pathways.some(
+      (p) => p.active && ((p.from[0] === "center" && p.to[0] === "east") || (p.from[0] === "east" && p.to[0] === "center"))
+    );
+    if (westCenterOpen) stagesComplete += 1;
+    if (centerEastOpen) stagesComplete += 1;
+    const objectivePercent = dc.continuous ? 100 : stagesComplete * 50;
+
     this.onStateChange(this.state, this.fps, {
-      ...this.commutators.getStats(),
+      ...stats,
+      level: this.level,
       timeRemaining: this.timeRemaining,
+      objectivePercent,
+      stagesComplete,
     });
   }
 

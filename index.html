@@ -26,12 +26,8 @@
 
       <div class="hud-metrics" aria-label="Game status metrics">
         <div class="metric">
-          <span class="label">STATE</span>
-          <span class="value" id="hud-state">READY</span>
-        </div>
-        <div class="metric">
-          <span class="label">TURN</span>
-          <span class="value" id="hud-turn">01</span>
+          <span class="label">LEVEL</span>
+          <span class="value" id="hud-level">01</span>
         </div>
         <div class="metric">
           <span class="label">TIME</span>
@@ -41,13 +37,16 @@
           <span class="label">DC FLOW</span>
           <span class="value" id="hud-dc-flow">OPEN 0.0A</span>
         </div>
-        <div class="metric">
-          <span class="label">CONTACTS</span>
-          <span class="value" id="hud-contacts">0/10</span>
+        <div class="metric objective-metric">
+          <span class="label">OBJECTIVE</span>
+          <div class="objective-bar-wrap">
+            <div class="objective-bar" id="hud-objective-bar"></div>
+          </div>
+          <span class="value" id="hud-objective">0%</span>
         </div>
         <div class="metric">
-          <span class="label">FPS</span>
-          <span class="value" id="hud-fps">0</span>
+          <span class="label">STATE</span>
+          <span class="value" id="hud-state">READY</span>
         </div>
       </div>
     </header>

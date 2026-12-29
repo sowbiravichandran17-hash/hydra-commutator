@@ -152,6 +152,27 @@ body {
   text-align: right;
 }
 
+.objective-metric {
+  align-items: center;
+}
+
+.objective-bar-wrap {
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.objective-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent-strong), var(--emerald));
+  border-radius: 999px;
+  transition: width 180ms ease;
+}
+
 /* Main Workspace */
 .workspace {
   display: grid;
