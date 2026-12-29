@@ -260,8 +260,10 @@ export class CommutatorArrayManager {
 
   configureLevel(level) {
     const isLevel1 = level <= 1;
-    this.empInterval = isLevel1 ? 22 : 10;
-    this.empLockDuration = isLevel1 ? 3 : 4.5;
+    // Level 2+ uses tighter EMP timing and longer temporary switch locks
+    this.empInterval = isLevel1 ? 22 : 6;
+    this.empWarningLead = isLevel1 ? 3 : 2;
+    this.empLockDuration = isLevel1 ? 3 : 5;
     this.empTimer = this.empInterval;
 
     if (isLevel1) {
