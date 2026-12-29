@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydra Commutator</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud-bar hud-top">
+      <div class="brand">
+        <span class="status-dot" id="status-dot"></span>
+        <h1>HYDRA COMMUTATOR</h1>
+      </div>
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="label">STATE</span>
+          <span class="value" id="hud-state">READY</span>
+        </div>
+        <div class="metric">
+          <span class="label">FPS</span>
+          <span class="value" id="hud-fps">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="canvas-stage">
+      <canvas id="game-canvas" aria-label="Hydra Commutator game canvas"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="overlay-card">
+          <h2>Hydra Commutator</h2>
+          <p>Game environment initialized. Ready to launch.</p>
+          <button type="button" id="btn-start" class="btn btn-primary">Start</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="hud-bar hud-bottom">
+      <div class="controls-hint">
+        <span><kbd>Space</kbd> Start / Pause</span>
+        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+      </div>
+      <div class="hud-actions">
+        <button type="button" id="btn-pause" class="btn" disabled>Pause</button>
+        <button type="button" id="btn-reset" class="btn">Reset</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
