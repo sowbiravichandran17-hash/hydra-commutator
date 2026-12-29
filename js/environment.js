@@ -40,6 +40,16 @@ export class AqueductEnvironment {
       { x: 0.71, y: 0.75, angle: -0.45, radius: 20, speed: -1.25 },
     ];
 
+    // Geared mechanical rotors distributed throughout the aqueduct
+    this.rotors = [
+      { x: 0.07, y: 0.50, radius: 22, teeth: 10, speed: 0.9, phase: 0 },
+      { x: 0.93, y: 0.50, radius: 22, teeth: 10, speed: -0.9, phase: 0.3 },
+      { x: 0.49, y: 0.31, radius: 18, teeth: 8, speed: 1.25, phase: 0.2 },
+      { x: 0.50, y: 0.69, radius: 18, teeth: 8, speed: -1.25, phase: 0.5 },
+      { x: 0.17, y: 0.34, radius: 16, teeth: 8, speed: -1.1, phase: 0.1 },
+      { x: 0.83, y: 0.35, radius: 16, teeth: 8, speed: 1.1, phase: 0.4 },
+    ];
+
     // Stone & brass sluice gates spanning key junctions
     this.sluiceGates = [
       { x: 0.19, y: 0.495, angle: Math.PI / 2, span: 56 },
@@ -89,6 +99,7 @@ export class AqueductEnvironment {
     this._renderPipes(ctx, width, height);
     this._renderSluiceGates(ctx, width, height);
     this._renderWaterwheels(ctx, width, height, time);
+    this._renderRotors(ctx, width, height, time);
   }
 
   _renderTerrain(ctx, width, height) {
@@ -375,6 +386,82 @@ export class AqueductEnvironment {
       ctx.strokeStyle = CONFIG.colors.brassLight;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  _renderRotors(ctx, width, height, time) {
+    for (const rotor of this.rotors) {
+      const rx = rotor.x * width;
+      const ry = rotor.y * height;
+      const r = rotor.radius;
+      const angle = rotor.phase + time * rotor.speed;
+
+      ctx.save();
+      ctx.translate(rx, ry);
+
+      // Soft ground/water shadow beneath rotor housing
+      ctx.fillStyle = "rgba(4, 10, 16, 0.42)";
+      ctx.beginPath();
+      ctx.arc(0, 2, r + 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating outer gear body
+      ctx.save();
+      ctx.rotate(angle);
+
+      ctx.fillStyle = CONFIG.colors.ironDark;
+      ctx.strokeStyle = CONFIG.colors.brassMid;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const step = (Math.PI * 2) / rotor.teeth;
+      for (let i = 0; i < rotor.teeth; i += 1) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.28;
+        const a2 = a0 + step * 0.56;
+        const a3 = a0 + step * 0.84;
+        const outer = r + 3.5;
+        const inner = r - 1;
+        if (i === 0) ctx.moveTo(Math.cos(a0) * inner, Math.sin(a0) * inner);
+        else ctx.lineTo(Math.cos(a0) * inner, Math.sin(a0) * inner);
+        ctx.lineTo(Math.cos(a1) * outer, Math.sin(a1) * outer);
+        ctx.lineTo(Math.cos(a2) * outer, Math.sin(a2) * outer);
+        ctx.lineTo(Math.cos(a3) * inner, Math.sin(a3) * inner);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner brass rotor ring
+      ctx.strokeStyle = CONFIG.colors.brassLight;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Radial spokes
+      ctx.strokeStyle = CONFIG.colors.brassMid;
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 4; i += 1) {
+        const a = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      // Stationary central axle cap
+      ctx.fillStyle = CONFIG.colors.brassDark;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = CONFIG.colors.brassLight;
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
 
       ctx.restore();
     }
