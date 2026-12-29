@@ -11,6 +11,29 @@ export class CommutatorArrayManager {
     this.hovered = null; // { arrayId, contactId } | null
     this.pulses = []; // expanding click-feedback rings
     this.arrays = this._createInitialArrays();
+    this.pathways = this._createPathways();
+  }
+
+  _createPathways() {
+    return [
+      // West confluence -> Central Hub
+      { from: ["west", "w1"], to: ["center", "c1"], via: [[0.35, 0.30]] },
+      { from: ["west", "w2"], to: ["center", "c4"], via: [] },
+      { from: ["west", "w3"], to: ["center", "c3"], via: [[0.35, 0.70]] },
+
+      // Central Hub -> East confluence
+      { from: ["center", "c1"], to: ["east", "e1"], via: [[0.65, 0.30]] },
+      { from: ["center", "c2"], to: ["east", "e2"], via: [] },
+      { from: ["center", "c3"], to: ["east", "e3"], via: [[0.65, 0.70]] },
+    ];
+  }
+
+  _findContact(arrayId, contactId) {
+    const arr = this.arrays.find((a) => a.id === arrayId);
+    if (!arr) return null;
+    const contact = arr.contacts.find((c) => c.id === contactId);
+    if (!contact) return null;
+    return { arr, contact };
   }
 
   _createInitialArrays() {
@@ -158,6 +181,8 @@ export class CommutatorArrayManager {
   }
 
   render(ctx, width, height, time) {
+    this._renderPathways(ctx, width, height, time);
+
     for (const arr of this.arrays) {
       const cx = arr.x * width;
       const cy = arr.y * height;
@@ -305,5 +330,70 @@ export class CommutatorArrayManager {
       ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
       ctx.stroke();
     }
+  }
+
+  _renderPathways(ctx, width, height, time) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    for (const path of this.pathways) {
+      const start = this._findContact(path.from[0], path.from[1]);
+      const end = this._findContact(path.to[0], path.to[1]);
+      if (!start || !end) continue;
+
+      const sPos = this._getContactPosition(start.arr, start.contact, width, height);
+      const ePos = this._getContactPosition(end.arr, end.contact, width, height);
+      const active = start.contact.active && end.contact.active;
+
+      const trace = () => {
+        ctx.beginPath();
+        ctx.moveTo(sPos.px, sPos.py);
+        for (const pt of path.via) {
+          ctx.lineTo(pt[0] * width, pt[1] * height);
+        }
+        ctx.lineTo(ePos.px, ePos.py);
+      };
+
+      // Base physical conduit
+      trace();
+      ctx.strokeStyle = active ? "rgba(16, 62, 68, 0.9)" : "rgba(30, 39, 49, 0.75)";
+      ctx.lineWidth = active ? 6 : 4;
+      ctx.setLineDash([]);
+      ctx.stroke();
+
+      if (active) {
+        // Outer DC glow halo
+        trace();
+        ctx.strokeStyle = "rgba(56, 224, 240, 0.28)";
+        ctx.lineWidth = 10;
+        ctx.stroke();
+
+        // Bright energized DC core line
+        trace();
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Animated direct-current flow pulses traveling along the pathway
+        trace();
+        ctx.strokeStyle = "#ecfeff";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 22]);
+        ctx.lineDashOffset = -time * 60;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        // Inactive dashed wire line
+        trace();
+        ctx.strokeStyle = "rgba(138, 162, 191, 0.3)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 7]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    ctx.restore();
   }
 }
