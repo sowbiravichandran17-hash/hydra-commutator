@@ -67,6 +67,9 @@ export class Game {
   }
 
   _formatFlipFeedback(result) {
+    if (result.blockedByEmp) {
+      return `EMP LOCKED: ${result.array.label} · ${result.contact.label} (${result.contact.lockedRemaining.toFixed(1)}s left)`;
+    }
     const stateLabel = result.contact.active ? "ON" : "OFF";
     const { activated, deactivated, activePaths, totalPaths } = result.pathDelta;
     let deltaNote = "";
@@ -192,7 +195,9 @@ export class Game {
   update(dt) {
     this.elapsedTime += dt;
     this.core.angle += CONFIG.core.rotationSpeed * dt;
-    this.commutators.update(dt);
+    this.commutators.update(dt, this.width, this.height, (msg, ok) => {
+      this.onFeedback(msg, ok);
+    });
 
     let moveX = 0;
     let moveY = 0;

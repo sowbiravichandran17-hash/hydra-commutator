@@ -12,6 +12,12 @@ export class CommutatorArrayManager {
     this.selected = { arrayIndex: 0, contactIndex: 0 };
     this.pulses = []; // expanding click-feedback rings
     this.floats = []; // rising ON/OFF feedback labels
+    this.empWaves = []; // expanding EMP shockwave rings
+    this.lastUsed = null; // { arrayId, contactId }
+    this.empInterval = 12;
+    this.empWarningLead = 3;
+    this.empLockDuration = 4.5;
+    this.empTimer = this.empInterval;
     this.arrays = this._createInitialArrays();
     this.pathways = this._createPathways();
     this.dcStatus = {
@@ -168,11 +174,15 @@ export class CommutatorArrayManager {
       for (const c of arr.contacts) {
         c.active = c.initial;
         c.pos = c.initial ? 1 : 0;
+        c.lockedRemaining = 0;
       }
     }
     this.selected = { arrayIndex: 0, contactIndex: 0 };
     this.pulses = [];
     this.floats = [];
+    this.empWaves = [];
+    this.lastUsed = null;
+    this.empTimer = this.empInterval;
     this.hovered = null;
     for (const p of this.pathways) {
       p.flash = 0;
@@ -217,9 +227,29 @@ export class CommutatorArrayManager {
   }
 
   _toggleContact(arr, contact, width, height) {
-    contact.active = !contact.active;
-    const pathDelta = this.recomputePathways(true);
     const pos = this._getContactPosition(arr, contact, width, height);
+    if (contact.lockedRemaining > 0) {
+      this.pulses.push({
+        x: pos.px,
+        y: pos.py,
+        color: "232, 121, 249",
+        age: 0,
+        duration: 0.35,
+      });
+      this.floats.push({
+        x: pos.px,
+        y: pos.py - 12,
+        text: "LOCKED",
+        color: "#e879f9",
+        age: 0,
+        duration: 0.65,
+      });
+      return { array: arr, contact, blockedByEmp: true, pathDelta: null };
+    }
+
+    contact.active = !contact.active;
+    this.lastUsed = { arrayId: arr.id, contactId: contact.id };
+    const pathDelta = this.recomputePathways(true);
     this.pulses.push({
       x: pos.px,
       y: pos.py,
@@ -235,10 +265,10 @@ export class CommutatorArrayManager {
       age: 0,
       duration: 0.65,
     });
-    return { array: arr, contact, pathDelta };
+    return { array: arr, contact, blockedByEmp: false, pathDelta };
   }
 
-  update(dt) {
+  update(dt, width = 800, height = 600, onEmpEvent = null) {
     const speed = 9;
     for (const arr of this.arrays) {
       for (const c of arr.contacts) {
@@ -249,6 +279,50 @@ export class CommutatorArrayManager {
         } else {
           c.pos += diff * Math.min(1, speed * dt);
         }
+
+        if (c.lockedRemaining > 0) {
+          c.lockedRemaining = Math.max(0, c.lockedRemaining - dt);
+          if (c.lockedRemaining === 0 && onEmpEvent) {
+            onEmpEvent(`UNLOCKED: ${arr.label} · ${c.label} ready`, true);
+          }
+        }
+      }
+    }
+
+    // Periodic EMP countdown targeting the most recently used contact
+    if (this.lastUsed) {
+      const prevWarning = this.empTimer <= this.empWarningLead;
+      this.empTimer -= dt;
+      if (!prevWarning && this.empTimer <= this.empWarningLead && onEmpEvent) {
+        const target = this._findContact(this.lastUsed.arrayId, this.lastUsed.contactId);
+        if (target) {
+          onEmpEvent(
+            `EMP WARNING: ${target.arr.label} · ${target.contact.label} targeted`,
+            false
+          );
+        }
+      }
+      if (this.empTimer <= 0) {
+        this.empTimer = this.empInterval;
+        const target = this._findContact(this.lastUsed.arrayId, this.lastUsed.contactId);
+        if (target) {
+          target.contact.lockedRemaining = this.empLockDuration;
+          const pos = this._getContactPosition(target.arr, target.contact, width, height);
+          this.empWaves.push({ x: pos.px, y: pos.py, age: 0, duration: 0.75 });
+          if (onEmpEvent) {
+            onEmpEvent(
+              `EMP LOCK: ${target.arr.label} · ${target.contact.label} locked (${this.empLockDuration.toFixed(1)}s)`,
+              false
+            );
+          }
+        }
+      }
+    }
+
+    for (let i = this.empWaves.length - 1; i >= 0; i -= 1) {
+      this.empWaves[i].age += dt;
+      if (this.empWaves[i].age >= this.empWaves[i].duration) {
+        this.empWaves.splice(i, 1);
       }
     }
 
@@ -452,24 +526,60 @@ export class CommutatorArrayManager {
         }
 
         // Contact switch pad
-        ctx.fillStyle = contact.active ? "#34d399" : "#252f3a";
-        ctx.strokeStyle = isHovered
+        const isEmpLocked = contact.lockedRemaining > 0;
+        const isEmpTarget =
+          this.lastUsed &&
+          this.lastUsed.arrayId === arr.id &&
+          this.lastUsed.contactId === contact.id &&
+          this.empTimer <= this.empWarningLead;
+
+        if (isEmpTarget && !isEmpLocked) {
+          const warnR = 16 + Math.sin(time * 12) * 3;
+          ctx.save();
+          ctx.strokeStyle = "rgba(232, 121, 249, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(pos.px, pos.py, warnR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (isEmpLocked) {
+          ctx.save();
+          ctx.fillStyle = "rgba(232, 121, 249, 0.28)";
+          ctx.beginPath();
+          ctx.arc(pos.px, pos.py, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = isEmpLocked ? "#4a1d4f" : contact.active ? "#34d399" : "#252f3a";
+        ctx.strokeStyle = isEmpLocked
+          ? "#e879f9"
+          : isHovered
           ? "#ffffff"
           : contact.active
           ? "#a7f3d0"
           : "#fbbf24";
-        ctx.lineWidth = isHovered ? 2.5 : 1.8;
+        ctx.lineWidth = isHovered || isEmpLocked ? 2.5 : 1.8;
         ctx.beginPath();
         ctx.arc(pos.px, pos.py, 9, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         // Inner contact label
-        ctx.fillStyle = contact.active ? "#06231a" : "#e2ecf8";
+        ctx.fillStyle = isEmpLocked ? "#f5d0fe" : contact.active ? "#06231a" : "#e2ecf8";
         ctx.font = "bold 9px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(contact.label, pos.px, pos.py + 0.5);
+        ctx.fillText(isEmpLocked ? "!" : contact.label, pos.px, pos.py + 0.5);
+
+        if (isEmpLocked) {
+          ctx.font = "bold 7.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.fillStyle = "#e879f9";
+          ctx.fillText(`${contact.lockedRemaining.toFixed(1)}s`, pos.px, pos.py + 16);
+        }
 
         // Hover state tooltip showing exact switch position (ON / OFF)
         if (isHovered) {
@@ -494,6 +604,20 @@ export class CommutatorArrayManager {
       ctx.fillRect(cx - padW / 2, labelY - 2, padW, 14);
       ctx.fillStyle = isEnergized ? "#a7f3d0" : "#8aa2bf";
       ctx.fillText(text, cx, labelY);
+    }
+
+    // Expanding EMP shockwave rings
+    for (const w of this.empWaves) {
+      const progress = w.age / w.duration;
+      const radius = 12 + progress * 90;
+      const alpha = (1 - progress) * 0.8;
+      ctx.save();
+      ctx.strokeStyle = `rgba(232, 121, 249, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 3.5 * (1 - progress * 0.5);
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Expanding click-feedback ripple rings
