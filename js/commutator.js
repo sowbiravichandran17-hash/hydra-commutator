@@ -14,6 +14,15 @@ export class CommutatorArrayManager {
     this.floats = []; // rising ON/OFF feedback labels
     this.arrays = this._createInitialArrays();
     this.pathways = this._createPathways();
+    this.dcStatus = {
+      continuous: false,
+      currentAmps: 0,
+      totalR: Infinity,
+      voltage: 12,
+      statusLabel: "OPEN",
+      activePaths: 0,
+      totalPaths: this.pathways.length,
+    };
     this.recomputePathways(false);
   }
 
@@ -51,7 +60,55 @@ export class CommutatorArrayManager {
       if (nextActive) activePaths += 1;
     }
 
-    return { activated, deactivated, activePaths, totalPaths: this.pathways.length };
+    this._calculateDirectCurrent(activePaths);
+
+    return {
+      activated,
+      deactivated,
+      activePaths,
+      totalPaths: this.pathways.length,
+      dcStatus: this.dcStatus,
+    };
+  }
+
+  _calculateDirectCurrent(activePaths) {
+    const voltage = 12; // 12V DC supply at West Confluence
+    const branchResistance = 2; // 2 Ohm per active pathway
+
+    let westToCenter = 0;
+    let centerToEast = 0;
+
+    for (const path of this.pathways) {
+      if (!path.active) continue;
+      const fromArr = path.from[0];
+      const toArr = path.to[0];
+      if ((fromArr === "west" && toArr === "center") || (fromArr === "center" && toArr === "west")) {
+        westToCenter += 1;
+      } else if ((fromArr === "center" && toArr === "east") || (fromArr === "east" && toArr === "center")) {
+        centerToEast += 1;
+      }
+    }
+
+    const continuous = westToCenter > 0 && centerToEast > 0;
+    const r1 = westToCenter > 0 ? branchResistance / westToCenter : Infinity;
+    const r2 = centerToEast > 0 ? branchResistance / centerToEast : Infinity;
+    const totalR = continuous ? r1 + r2 : Infinity;
+    const currentAmps = continuous ? Number((voltage / totalR).toFixed(2)) : 0;
+
+    // Mark each pathway as energized when part of a continuous source -> sink circuit
+    for (const path of this.pathways) {
+      path.energized = continuous && path.active;
+    }
+
+    this.dcStatus = {
+      continuous,
+      currentAmps,
+      totalR,
+      voltage,
+      statusLabel: continuous ? "FLOWING" : "OPEN",
+      activePaths,
+      totalPaths: this.pathways.length,
+    };
   }
 
   _findContact(arrayId, contactId) {
@@ -223,7 +280,7 @@ export class CommutatorArrayManager {
         if (c.active) active += 1;
       }
     }
-    return { active, total };
+    return { active, total, dcStatus: this.dcStatus };
   }
 
   _getContactPosition(arr, contact, width, height) {
@@ -508,14 +565,16 @@ export class CommutatorArrayManager {
         ctx.lineWidth = 2.4 + flash * 1.4;
         ctx.stroke();
 
-        // Animated direct-current flow pulses traveling along the pathway
-        trace();
-        ctx.strokeStyle = "#ecfeff";
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 22]);
-        ctx.lineDashOffset = -time * 60;
-        ctx.stroke();
-        ctx.setLineDash([]);
+        // Animated direct-current flow pulses traveling along continuous circuits
+        if (path.energized) {
+          trace();
+          ctx.strokeStyle = "#ecfeff";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 22]);
+          ctx.lineDashOffset = -time * (52 + this.dcStatus.currentAmps * 8);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       } else {
         // Inactive dashed wire line (brief amber flash when deactivated)
         if (flash > 0) {

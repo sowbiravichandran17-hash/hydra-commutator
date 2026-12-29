@@ -8,6 +8,7 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayMessage = document.getElementById("overlay-message");
 const statusDot = document.getElementById("status-dot");
 const hudState = document.getElementById("hud-state");
+const hudDcFlow = document.getElementById("hud-dc-flow");
 const hudContacts = document.getElementById("hud-contacts");
 const hudFps = document.getElementById("hud-fps");
 const hudFeedback = document.getElementById("hud-feedback");
@@ -30,6 +31,11 @@ function updateHud(state, fps, stats) {
   hudFps.textContent = String(fps);
   if (stats && hudContacts) {
     hudContacts.textContent = `${stats.active}/${stats.total}`;
+  }
+  if (stats && stats.dcStatus && hudDcFlow) {
+    const dc = stats.dcStatus;
+    hudDcFlow.textContent = `${dc.statusLabel} ${dc.currentAmps.toFixed(1)}A`;
+    hudDcFlow.style.color = dc.continuous ? "#34d399" : "#fbbf24";
   }
 
   const isRunning = state === "running";
