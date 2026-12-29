@@ -28,6 +28,7 @@ export class Game {
     this.fps = 0;
     this._fpsFrames = 0;
     this._fpsTimer = 0;
+    this._hudTimer = 0;
 
     // Interactive commutator core resting over the central basin
     this.core = {
@@ -235,10 +236,14 @@ export class Game {
     this.core.offsetY = 0;
     this.commutators.configureLevel(this.level);
     this.sound.stopRotorAmbient();
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
     this.fps = 0;
     this._fpsFrames = 0;
     this._fpsTimer = 0;
-    this.pause();
+    this._hudTimer = 0;
     this.state = "ready";
     this._notify();
     this.render();
@@ -276,7 +281,11 @@ export class Game {
       this.onFeedback(msg, ok);
     });
 
-    this._notify();
+    this._hudTimer += dt;
+    if (this._hudTimer >= 0.1) {
+      this._hudTimer = 0;
+      this._notify();
+    }
 
     // Stop the timer and end the level on win or timeout
     if (this.commutators.dcStatus.continuous) {
