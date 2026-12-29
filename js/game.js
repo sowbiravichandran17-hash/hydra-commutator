@@ -201,8 +201,9 @@ export class Game {
 
   continueNextLevel() {
     this.level += 1;
-    this.levelDuration = this.level <= 1 ? 90 : 60;
+    this.levelDuration = this.level <= 1 ? 90 : 65;
     this.timeRemaining = this.levelDuration;
+    this.environment.setSpeedMultiplier(this.level <= 1 ? 1.0 : 1.65);
     this.commutators.configureLevel(this.level);
     this.core.angle = 0;
     this.core.offsetX = 0;
@@ -217,6 +218,7 @@ export class Game {
   reset() {
     this.elapsedTime = 0;
     this.timeRemaining = this.levelDuration;
+    this.environment.setSpeedMultiplier(this.level <= 1 ? 1.0 : 1.65);
     this.core.angle = 0;
     this.core.offsetX = 0;
     this.core.offsetY = 0;

@@ -8,6 +8,7 @@ import { CONFIG } from "./config.js";
  */
 export class AqueductEnvironment {
   constructor() {
+    this.speedMultiplier = 1;
     // Interconnected braided channels (list of polyline points in [0..1])
     this.channels = [
       // Main western inflow -> central basin
@@ -87,6 +88,10 @@ export class AqueductEnvironment {
       { x: 0.10, y: 0.83, r: 10 }, { x: 0.13, y: 0.80, r: 7 },
       { x: 0.89, y: 0.84, r: 10 }, { x: 0.86, y: 0.81, r: 6 },
     ];
+  }
+
+  setSpeedMultiplier(multiplier) {
+    this.speedMultiplier = Math.max(0.5, multiplier);
   }
 
   render(ctx, width, height, time) {
@@ -341,7 +346,7 @@ export class AqueductEnvironment {
       const wx = wheel.x * width;
       const wy = wheel.y * height;
       const r = wheel.radius;
-      const spin = time * wheel.speed;
+      const spin = time * wheel.speed * this.speedMultiplier;
 
       ctx.save();
       ctx.translate(wx, wy);
@@ -396,7 +401,7 @@ export class AqueductEnvironment {
       const rx = rotor.x * width;
       const ry = rotor.y * height;
       const r = rotor.radius;
-      const angle = rotor.phase + time * rotor.speed;
+      const angle = rotor.phase + time * rotor.speed * this.speedMultiplier;
 
       ctx.save();
       ctx.translate(rx, ry);

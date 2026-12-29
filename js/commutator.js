@@ -259,10 +259,10 @@ export class CommutatorArrayManager {
 
   _createAdvancedPathways() {
     return [
-      // Split inflow to North and South aqueduct lanes
+      // Split inflow: southern direct intake is silted/locked, so current enters via N-LANE
       { from: ["west", "w1"], to: ["north", "n1"], via: [[0.27, 0.31]], active: false, blocked: false, flash: 0 },
-      { from: ["west", "w2"], to: ["south", "s1"], via: [[0.27, 0.69]], active: false, blocked: false, flash: 0 },
-      // Cross-lane bridge tie
+      { from: ["west", "w2"], to: ["south", "s1"], via: [[0.27, 0.69]], active: false, blocked: true, flash: 0 },
+      // Cross-lane bridge tie (key route connecting N-LANE -> S-LANE)
       { from: ["north", "n2"], to: ["south", "s2"], via: [], active: false, blocked: false, flash: 0 },
       // Merge lanes into Central Hub (northern merge is silted/locked)
       { from: ["north", "n3"], to: ["center", "c1"], via: [[0.52, 0.31]], active: false, blocked: true, flash: 0 },
