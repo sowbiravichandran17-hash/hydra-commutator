@@ -16,10 +16,12 @@ export class Game {
     this.height = 0;
     this.dpr = 1;
 
-    this.state = "ready"; // "ready" | "running" | "paused"
+    this.state = "ready"; // "ready" | "running" | "paused" | "victory" | "timeout"
     this.rafId = null;
     this.lastTimestamp = 0;
     this.elapsedTime = 0;
+    this.levelDuration = 60;
+    this.timeRemaining = this.levelDuration;
     this.fps = 0;
     this._fpsFrames = 0;
     this._fpsTimer = 0;
@@ -46,7 +48,10 @@ export class Game {
   }
 
   _notify() {
-    this.onStateChange(this.state, this.fps, this.commutators.getStats());
+    this.onStateChange(this.state, this.fps, {
+      ...this.commutators.getStats(),
+      timeRemaining: this.timeRemaining,
+    });
   }
 
   _getCanvasCoords(event) {
@@ -130,10 +135,24 @@ export class Game {
 
   start() {
     if (this.state === "running") return;
+    if (this.state === "victory" || this.state === "timeout") {
+      this.reset();
+    }
     this.state = "running";
     this.lastTimestamp = performance.now();
     this._notify();
     this.rafId = requestAnimationFrame(this._loop);
+  }
+
+  _endLevel(finalState, message) {
+    this.state = finalState;
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this._notify();
+    this.onFeedback(message, finalState === "victory");
+    this.render();
   }
 
   pause() {
@@ -157,6 +176,7 @@ export class Game {
 
   reset() {
     this.elapsedTime = 0;
+    this.timeRemaining = this.levelDuration;
     this.core.angle = 0;
     this.core.offsetX = 0;
     this.core.offsetY = 0;
@@ -194,10 +214,27 @@ export class Game {
 
   update(dt) {
     this.elapsedTime += dt;
+    this.timeRemaining = Math.max(0, this.timeRemaining - dt);
     this.core.angle += CONFIG.core.rotationSpeed * dt;
     this.commutators.update(dt, this.width, this.height, (msg, ok) => {
       this.onFeedback(msg, ok);
     });
+
+    this._notify();
+
+    // Stop the timer and end the level on win or timeout
+    if (this.commutators.dcStatus.continuous) {
+      const timeUsed = (this.levelDuration - this.timeRemaining).toFixed(1);
+      this._endLevel(
+        "victory",
+        `DC FLOW STABILIZED in ${timeUsed}s · ${this.commutators.dcStatus.currentAmps.toFixed(1)}A`
+      );
+      return;
+    }
+    if (this.timeRemaining <= 0) {
+      this._endLevel("timeout", "TIME EXPIRED · Circuit remained open");
+      return;
+    }
 
     let moveX = 0;
     let moveY = 0;

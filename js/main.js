@@ -8,6 +8,7 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayMessage = document.getElementById("overlay-message");
 const statusDot = document.getElementById("status-dot");
 const hudState = document.getElementById("hud-state");
+const hudTimer = document.getElementById("hud-timer");
 const hudDcFlow = document.getElementById("hud-dc-flow");
 const hudContacts = document.getElementById("hud-contacts");
 const hudFps = document.getElementById("hud-fps");
@@ -32,6 +33,15 @@ function updateHud(state, fps, stats) {
   if (stats && hudContacts) {
     hudContacts.textContent = `${stats.active}/${stats.total}`;
   }
+  if (stats && typeof stats.timeRemaining === "number" && hudTimer) {
+    hudTimer.textContent = `${stats.timeRemaining.toFixed(1)}s`;
+    hudTimer.style.color =
+      stats.timeRemaining <= 5
+        ? "#f87171"
+        : stats.timeRemaining <= 15
+        ? "#fbbf24"
+        : "#38bdf8";
+  }
   if (stats && stats.dcStatus && hudDcFlow) {
     const dc = stats.dcStatus;
     hudDcFlow.textContent = `${dc.statusLabel} ${dc.currentAmps.toFixed(1)}A`;
@@ -41,13 +51,26 @@ function updateHud(state, fps, stats) {
   const isRunning = state === "running";
   statusDot.classList.toggle("running", isRunning);
   overlay.classList.toggle("hidden", isRunning);
-  btnPause.disabled = state === "ready";
+  btnPause.disabled = state !== "running" && state !== "paused";
   btnPause.textContent = isRunning ? "Pause" : "Resume";
-  btnStart.textContent = state === "paused" ? "Resume Game" : "Start Game";
+  btnStart.textContent =
+    state === "paused"
+      ? "Resume Game"
+      : state === "victory"
+      ? "Play Again"
+      : state === "timeout"
+      ? "Retry Level"
+      : "Start Game";
 
   if (state === "paused") {
     overlayTitle.textContent = "Simulation Paused";
     overlayMessage.textContent = "Review node positions or resume when ready.";
+  } else if (state === "victory") {
+    overlayTitle.textContent = "Grid Stabilized!";
+    overlayMessage.textContent = `Continuous DC flow restored with ${stats.timeRemaining.toFixed(1)}s remaining.`;
+  } else if (state === "timeout") {
+    overlayTitle.textContent = "Time Expired";
+    overlayMessage.textContent = "The aqueduct timed out before continuous DC flow was established.";
   } else if (state === "ready") {
     overlayTitle.textContent = "Hydra Commutator";
     overlayMessage.textContent = "Position your nodes, balance power channels, and outmaneuver the grid.";
